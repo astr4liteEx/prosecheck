@@ -1,0 +1,122 @@
+# checks
+
+`checks` reviews writing before it goes out: Markdown lint, spelling and grammar, house style, and secrets. Each check wraps one pinned, offline tool. It reads plain text, Markdown or rpt records, and writes problem records as JSON Lines (a table on a terminal), so it sits in a shell pipeline like any filter.
+
+```sh
+checks spell notes.txt
+checks secrets < capture.log
+checks lint --diff README.md
+{ rpt finding get --json --lines; rpt evidence get --json; } | checks secrets | jq 'select(.kind == "problem")'
+```
+
+It is built for pentest write-ups: a word list of tools and protocols, a house style for findings, secret rules for NTLM, NetNTLM and Kerberos hashes, and spelling hits inside hostnames dropped. Nothing leaves the machine except `checks setup`'s downloads.
+
+## Checks
+
+| Check | Backend | Finds | Level |
+| --- | --- | --- | --- |
+| `lint` | [rumdl](https://github.com/rvben/rumdl) 0.3.5 | Markdown problems (MD rules), with MD013, MD014, MD036, MD040, MD041 and MD043 off | warning |
+| `spell` | [Harper](https://github.com/Automattic/harper) 3.3.0 | spelling and grammar, en-GB by default, with a shipped pentest word list | warning |
+| `style` | [Vale](https://vale.sh) 3.27.0 | wording and house style: the shipped `rpt` style, or your own Vale styles | Vale's (error or warning) |
+| `secrets` | [betterleaks](https://github.com/betterleaks/betterleaks) 1.10.1 | keys, tokens, passwords in URLs, password hashes | error |
+
+`lint` treats every document as Markdown. `spell` and `style` skip code and frontmatter in Markdown (but check the `title`), and check plain text whole. `secrets` scans everything, code included, since that is where pasted output hides credentials. A secret is never printed: messages give a masked preview (`q7Rz…(31 chars)`).
+
+Each backend runs in a throwaway folder with a scrubbed environment, so no `.vale.ini`, `.rumdl.toml`, `.gitleaksignore` or `GITLEAKS_*` variable near your files or in your shell changes what it reports. A `gitleaks:allow` comment hides nothing; `secrets` warns about it (`secrets/inlineAllow`).
+
+## Install
+
+Build it (Go 1.27), then fetch the backends:
+
+```sh
+go install github.com/astr4liteEx/checks/cmd/checks@latest
+checks setup
+```
+
+`checks setup` downloads each backend for your OS and arch, checks its sha256 against the `versions` file, and installs it in `~/.local/share/checks/backends/<name>-<version>/`. checks looks for a backend in `$CHECKS_BACKENDS`, then that folder, then `PATH`; one from `PATH` whose version differs from the pin gives a warning. Linux is tested; the darwin builds are provided but untested.
+
+## Usage
+
+```text
+checks lint    [<file>...] [--diff]
+checks spell   [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]...
+checks style   [<file>...] [--style <name>]... [--all]
+checks secrets [<file>...] [--hash] [--no-evidence]
+checks setup
+checks version [--json]
+```
+
+Every check also takes:
+
+| Flag | Meaning |
+| --- | --- |
+| `--input auto\|text\|markdown\|records` | How to read the input. `auto` (the default) reads `.md` files as Markdown, `.jsonl` as records, other files as text, and stdin as records when it starts with `{`, else by `--name`'s extension, else as text. |
+| `--name <path>` | The path problems give for stdin (default `-`). |
+| `--config <file>` | A settings file laid over the user's. |
+| `--disable <rule>`, `--enable <rule>` | Turn a rule off, or a shipped-off rule back on. Repeatable. |
+| `--strict` | Warnings make the exit code 1 too. |
+
+`lint --diff` prints the fixes rumdl would make as one unified diff and changes nothing. `spell --word` and `--words` accept words for this run. `style --style` replaces the list of styles, and `--all` adds Vale's suggestions. `secrets --hash` prints each secret's SHA-256, place, rule and preview instead of problems, for the allow list.
+
+Each check, given `--describe` alone, prints one line of JSON describing itself, as the [chainable tools convention](../../conventions/chainable-tools.md) asks.
+
+## Input
+
+- **Text and Markdown**: the files given, else stdin. Problems name the path as given.
+- **rpt records**: a stream from `rpt finding get --json --lines` and `rpt page get --json --lines` (the files they name are checked, with their titles), plus `rpt evidence get --json` (image captions for `spell`; text evidence for `secrets`, up to 10 MiB each, images skipped). Problems carry the record's report-relative `path` and `rev`, so rpt and rpt-tui can act on them. A finding read without `--lines` names no file and is skipped with a notice. Every record passes through to stdout unchanged, before the problems; a line that isn't a record is reported and dropped, and the run exits 1.
+
+## Output
+
+On a terminal, a table. Otherwise each problem is a JSON Lines [`problem` record](https://github.com/astr4liteEx/rpt/blob/main/schema/problem.schema.json) (rpt's kind) on stdout, and one line on stderr:
+
+```text
+{"kind":"problem","path":"-","line":1,"column":12,"rule":"spell/SpellCheck","level":"warning","message":"Did you mean to spell `recieved` this way?","command":"checks","suggestions":["received","receive","relieved"],"end_column":19}
+checks: -:1:12: warning: Did you mean to spell `recieved` this way? [spell/SpellCheck]
+```
+
+Rules are the backend's own names prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/rpt.Terms`, `secrets/generic-api-key`, plus `secrets/inlineAllow` and `secrets/evidenceTooLarge`. Columns are 1-based bytes.
+
+## Settings
+
+`~/.config/checks/config.yaml` (`$XDG_CONFIG_HOME/checks/`), then a `--config` file over it, then flags. An unknown key is an error, so a typo never passes silently.
+
+```yaml
+strict: false
+lint:
+  disable: [MD033]
+  enable: [MD040]
+  options:
+    MD044: {names: [Burp Suite, Nmap]}
+spell:
+  dialect: gb
+  disable: [AnA]
+  words: [acme, web01]
+style:
+  styles: [rpt, Acme]      # folders in ~/.config/checks/styles/
+  disable: [rpt.Absolutes]
+  suggestions: false
+secrets:
+  disable: [generic-api-key]
+  evidence: true
+  allow:
+    - {sha256: 9ef15db3b42472e0bce408e6b21ca21946f67a297c0da7fa815dade125b208ac, note: rotated 2026-11-20}
+```
+
+A team style is a plain Vale style folder in `~/.config/checks/styles/<Name>/`. One named `rpt` is ignored with a notice, since the shipped style always wins.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | No errors (warnings don't count unless strict) |
+| 1 | An error-level problem, a warning under `--strict`, or a malformed input line |
+| 2 | Usage error |
+| 3 | Couldn't check: a backend missing or failing, an unusable setting, unreadable input |
+
+## In Go
+
+The checks are packages (`lint`, `spell`, `style`, `secrets`) taking `[]*doc.Doc` and returning rpt `sdk.Problem`s with short rule names; `backend` finds and runs the pinned backends. rpt's stock plugins (rpt-lint, rpt-spag, rpt-style, rpt-secrets) are built on them.
+
+## Development
+
+`scripts/check.sh` is CI: it fetches the backends into `.cache/data`, then runs gofmt, vet and the tests.

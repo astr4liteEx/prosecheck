@@ -1,0 +1,194 @@
+// Command checks reviews writing before it goes out: Markdown lint,
+// spelling and grammar, house style, and secrets, each by a pinned offline
+// backend. It reads plain text, Markdown, or rpt records, and writes
+// problem records (a table on a terminal):
+//
+//	checks lint|spell|style|secrets [<file>...] [flags]
+//	checks setup
+//	checks version [--json]
+//
+// See README.md.
+package main
+
+import (
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	root "github.com/astr4liteEx/checks"
+	"github.com/astr4liteEx/checks/backend"
+	"github.com/astr4liteEx/checks/problems"
+)
+
+const prog = "checks"
+
+// describe is a command's --describe answer (the chainable-tools form,
+// which rpt reads too).
+type describe struct {
+	Summary string   `json:"summary"`
+	Usage   string   `json:"usage"`
+	Version string   `json:"version"`
+	Input   string   `json:"input,omitzero"`
+	Output  string   `json:"output,omitzero"`
+	Roles   []string `json:"roles,omitzero"`
+}
+
+// check is one checking subcommand.
+type check struct {
+	name, summary, usage string
+	flags                []flagSpec // its own, besides the common ones
+	run                  func(ctx context.Context, r *runner) int
+}
+
+var cmds = []check{
+	{name: "lint", summary: "Lint Markdown with rumdl", usage: "checks lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint},
+	{name: "spell", summary: "Check spelling and grammar with Harper", usage: "checks spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runSpell},
+	{name: "style", summary: "Check wording and house style with Vale", usage: "checks style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runStyle},
+	{name: "secrets", summary: "Find secrets with betterleaks", usage: "checks secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets},
+}
+
+const commonUsage = "[--input auto|text|markdown|records] [--name <path>] [--config <file>] [--disable <rule>]... [--enable <rule>]... [--strict]"
+
+func main() {
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+}
+
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		usage(stderr)
+		return problems.ExitUsage
+	}
+	switch args[0] {
+	case "--describe":
+		return printJSON(stdout, describe{Summary: "Check writing before it goes out: lint, spelling, style and secrets", Usage: "checks <check> [<file>...]", Version: root.Version()})
+	case "help", "--help", "-h":
+		usage(stdout)
+		return problems.ExitOK
+	case "version", "--version":
+		return version(stdout, args[1:])
+	case "setup":
+		if len(args) > 1 {
+			fmt.Fprintf(stderr, "%s: setup takes no arguments\n", prog)
+			return problems.ExitUsage
+		}
+		return setup(ctx, &http.Client{Timeout: 5 * time.Minute}, root.Pins(), stdout, stderr)
+	}
+	i := slices.IndexFunc(cmds, func(c check) bool { return c.name == args[0] })
+	if i < 0 {
+		fmt.Fprintf(stderr, "%s: unknown command %q\n", prog, args[0])
+		usage(stderr)
+		return problems.ExitUsage
+	}
+	c := cmds[i]
+	if len(args) == 2 && args[1] == "--describe" {
+		return printJSON(stdout, describe{Summary: c.summary, Usage: c.usage, Version: root.Version(), Input: "records", Output: "records", Roles: []string{"checker"}})
+	}
+	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+		fmt.Fprintf(stdout, "%s\nusage: %s\n", c.summary, c.usage)
+		return problems.ExitOK
+	}
+	r, err := newRunner(c, args[1:], stdin, stdout, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: %v\nusage: %s\n", prog, err, c.usage)
+		return problems.ExitUsage
+	}
+	return c.run(ctx, r)
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintf(w, "checks %s: check writing before it goes out\n\nusage:\n", root.Version())
+	for _, c := range cmds {
+		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
+	}
+	fmt.Fprintf(w, "  %-8s %s\n  %-8s %s\n\n", "setup", "Download the pinned backends", "version", "Print the version and the pinned backends")
+	fmt.Fprintf(w, "Each check reads the files given, else stdin, and writes problem records\n(a table on a terminal). checks <check> --help gives its flags.\n")
+}
+
+func printJSON(w io.Writer, v any) int {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return problems.ExitFailed
+	}
+	fmt.Fprintf(w, "%s\n", b)
+	return problems.ExitOK
+}
+
+// version prints the tool's version and its pinned backends.
+func version(w io.Writer, args []string) int {
+	pins := root.Pins()
+	names := slices.Sorted(func(yield func(string) bool) {
+		for n := range pins.Backends {
+			if !yield(n) {
+				return
+			}
+		}
+	})
+	if len(args) == 1 && args[0] == "--json" {
+		bs := map[string]string{}
+		for _, n := range names {
+			bs[n] = pins.Backends[n].Version
+		}
+		return printJSON(w, struct {
+			Version  string            `json:"version"`
+			Backends map[string]string `json:"backends"`
+		}{pins.Checks, bs})
+	}
+	fmt.Fprintf(w, "checks %s\n", pins.Checks)
+	for _, n := range names {
+		fmt.Fprintf(w, "  %s %s\n", n, pins.Backends[n].Version)
+	}
+	return problems.ExitOK
+}
+
+// setup installs every pinned backend for this OS and arch, in name order,
+// into the tool's backends folder. It is the only command that uses the
+// network.
+func setup(ctx context.Context, client *http.Client, pins root.Versions, stdout, stderr io.Writer) int {
+	platform := runtime.GOOS + "/" + runtime.GOARCH
+	names := slices.Sorted(func(yield func(string) bool) {
+		for n := range pins.Backends {
+			if !yield(n) {
+				return
+			}
+		}
+	})
+	for _, name := range names {
+		pin := pins.Backends[name]
+		a, ok := pin.Assets[platform]
+		if !ok {
+			fmt.Fprintf(stderr, "%s: no %s %s build for %s; checks supports linux and darwin on amd64 and arm64\n", prog, name, pin.Version, platform)
+			return problems.ExitFailed
+		}
+		path, fresh, err := backend.Install(ctx, client, name, pin.Version, a)
+		if err != nil {
+			fmt.Fprintf(stderr, "%s: %v\n", prog, err)
+			return problems.ExitFailed
+		}
+		state := "already installed"
+		if fresh {
+			state = "installed"
+		}
+		fmt.Fprintf(stdout, "%s %s: %s at %s\n", name, pin.Version, state, path)
+	}
+	return problems.ExitOK
+}
+
+// plural is "1 word" or "n words".
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// joinKey is a setting's name for messages: lint.options.MD007.indent.
+func joinKey(check string, key []string) string {
+	return strings.Join(append([]string{check}, key...), ".")
+}

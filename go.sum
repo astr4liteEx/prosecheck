@@ -1,0 +1,4 @@
+github.com/astr4liteEx/rpt/sdk v0.2.0 h1:Y+XNAFLEB67Z6YHxST9UNXxZ1VgNTVROtH7wbSMnKUI=
+github.com/astr4liteEx/rpt/sdk v0.2.0/go.mod h1:5TPH/sQogj20Yz+J0IW+tM+NHIsL6fJpETze+QWa0gY=
+go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
+go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=

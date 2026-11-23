@@ -1,0 +1,174 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/astr4liteEx/rpt/sdk"
+
+	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/checks/problems"
+)
+
+// input is everything a run reads.
+type input struct {
+	docs []*doc.Doc
+	// evidence are the rpt evidence records read, for captions and (in
+	// secrets) text evidence.
+	evidence []sdk.Evidence
+	// records is set when any source was rpt records.
+	records bool
+}
+
+// read reads the files given, else stdin. In records mode every record is
+// passed through to stdout as read (unless pass is false or the output is
+// a table), so a check sits in a chain like any filter. A non-negative code
+// means stop with it.
+func (r *runner) read(pass bool) (*input, int) {
+	in := &input{}
+	sources := r.files
+	if len(sources) == 0 {
+		if f, ok := r.stdin.(*os.File); ok && isTerminal(f) {
+			r.out.Notice("no input: give files, or pipe text, Markdown or rpt records\nusage: %s", r.check.usage)
+			return nil, problems.ExitUsage
+		}
+		sources = []string{"-"}
+	}
+	pass = pass && !r.out.Table()
+	for _, src := range sources {
+		var b []byte
+		var err error
+		name := src
+		if src == "-" {
+			b, err = io.ReadAll(r.stdin)
+			if name = r.get("name"); name == "" {
+				name = "-"
+			}
+		} else {
+			b, err = os.ReadFile(src)
+		}
+		if err != nil {
+			return nil, r.out.Fail("%v", err)
+		}
+		file := ""
+		if src != "-" {
+			file, _ = filepath.Abs(src)
+		}
+		switch r.format(src, name, b) {
+		case inRecords:
+			in.records = true
+			r.readRecords(in, name, b, pass)
+		case inMarkdown:
+			in.docs = append(in.docs, &doc.Doc{Path: name, File: file, Text: b, Markdown: true})
+		default:
+			in.docs = append(in.docs, &doc.Doc{Path: name, File: file, Text: b})
+		}
+	}
+	for _, d := range in.docs {
+		d.AddCaptions(in.evidence)
+	}
+	return in, -1
+}
+
+// format is how to read a source: --input, else by the file's extension
+// (.md and the like are Markdown, .jsonl records), else, for stdin, records
+// when it starts with a JSON object, else by --name's extension, else text.
+func (r *runner) format(src, name string, b []byte) string {
+	if in := r.get("input"); in != "" && in != inAuto {
+		return in
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	switch {
+	case ext == ".jsonl" || ext == ".ndjson":
+		return inRecords
+	case doc.IsMarkdownName(name):
+		return inMarkdown
+	case src == "-" && bytes.HasPrefix(bytes.TrimLeft(b, " \t\r\n"), []byte("{")):
+		return inRecords
+	}
+	return inText
+}
+
+// readRecords reads an rpt record stream: finding and page records read
+// with --lines become Markdown documents from the files they name (their
+// path and rev carried onto problems), and evidence records give captions
+// and text evidence. Every record is passed through when pass is set; a
+// line that isn't a record is reported and dropped, and the run exits 1.
+func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
+	for rec, err := range sdk.Records(bytes.NewReader(b)) {
+		if le, ok := errors.AsType[*sdk.LineError](err); ok {
+			r.out.Notice("%s:%d: not a record: %v", name, le.Line, le.Err)
+			r.failed++
+			continue
+		}
+		if err != nil {
+			r.out.Notice("%s: %v", name, err)
+			r.failed++
+			return
+		}
+		if pass {
+			r.stdout.Write(append(rec.Raw, '\n'))
+		}
+		switch rec.Kind {
+		case sdk.KindFinding:
+			var f sdk.Finding
+			if json.Unmarshal(rec.Raw, &f) != nil {
+				r.badRecord(name, rec)
+				continue
+			}
+			r.addItem(in, f.ID, f.Path, f.Rev, f.Title, f.Lines)
+		case sdk.KindPage:
+			var p sdk.Page
+			if json.Unmarshal(rec.Raw, &p) != nil {
+				r.badRecord(name, rec)
+				continue
+			}
+			r.addItem(in, p.ID, p.Path, p.Rev, p.Title, p.Lines)
+		case sdk.KindEvidence:
+			var e sdk.Evidence
+			if json.Unmarshal(rec.Raw, &e) != nil {
+				r.badRecord(name, rec)
+				continue
+			}
+			in.evidence = append(in.evidence, e)
+		}
+	}
+}
+
+func (r *runner) badRecord(name string, rec sdk.Rec) {
+	r.out.Notice("%s:%d: a %s record checks can't read", name, rec.Line, rec.Kind)
+	r.failed++
+}
+
+// addItem adds a finding or page as the document its file holds.
+func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines) {
+	label := id
+	if label == "" {
+		label = path
+	}
+	if path == "" && l != nil {
+		path = l.File
+	}
+	d, err := doc.FromItem(path, id, rev, title, l)
+	switch {
+	case errors.Is(err, doc.ErrNoFile):
+		r.out.Notice("skipped %s: %v (rpt finding get --json --lines)", label, err)
+	case errors.Is(err, os.ErrNotExist):
+		r.out.Notice("skipped %s: %s is gone", label, l.File)
+	case err != nil:
+		r.out.Notice("skipped %s: %v", label, err)
+		r.failed++
+	default:
+		in.docs = append(in.docs, d)
+	}
+}
+
+func isTerminal(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
