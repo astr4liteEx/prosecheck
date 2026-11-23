@@ -345,3 +345,26 @@ func TestSpellNoEcho(t *testing.T) {
 		t.Errorf("%s\n%s", r.stdout, r.stderr)
 	}
 }
+
+func TestRedact(t *testing.T) {
+	testenv.Backend(t, "betterleaks")
+	const key = "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs"
+	in := "Acme's host web01.acme.local (10.0.0.5) logged api_key = \"" + key + "\".\n"
+	r := checks(t, in, "redact", "--term", "acme", "--host", "acme.local", "--host", "10.0.0.5")
+	want := "[CLIENT]'s host web01.host-1 (ip-1) logged api_key = \"[REDACTED:generic-api-key]\".\n"
+	if r.code != 0 || r.stdout != want || !strings.Contains(r.stderr, "masked 1 secret, 1 term, 2 hosts") {
+		t.Errorf("exit %d\n%q\n%s", r.code, r.stdout, r.stderr)
+	}
+	r = checks(t, in, "redact", "--dry-run")
+	p := r.has("redact/generic-api-key")
+	if r.code != 0 || p == nil || p.Column != 59 || strings.Contains(r.stdout+r.stderr, key) || strings.Contains(r.stdout, "web01") {
+		t.Errorf("--dry-run: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	cfg := write(t, "c.yaml", "redact:\n  terms: [acme, {term: web01, label: SERVER}]\n")
+	if r = checks(t, in, "redact", "--config", cfg); !strings.HasPrefix(r.stdout, "[CLIENT]'s host SERVER.[CLIENT].local") {
+		t.Errorf("config terms: %q %s", r.stdout, r.stderr)
+	}
+	if r = checks(t, in, "redact", "--disable", "x"); r.code != 2 {
+		t.Errorf("--disable accepted: %d", r.code)
+	}
+}

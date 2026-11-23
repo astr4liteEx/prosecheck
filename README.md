@@ -44,6 +44,7 @@ checks lint    [<file>...] [--diff]
 checks spell   [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]...
 checks style   [<file>...] [--style <name>]... [--all]
 checks secrets [<file>...] [--hash] [--no-evidence]
+checks redact  [<file>] [--term <t>]... [--terms <file>]... [--host <h>]... [--dry-run]
 checks setup
 checks version [--json]
 ```
@@ -59,6 +60,8 @@ Every check also takes:
 | `--strict` | Warnings make the exit code 1 too. |
 
 `checks all` runs every check on one read of the input, in parallel, and reports them together in the order lint, spell, style, secrets. It takes the common flags and those of spell and style, plus `--no-evidence`; `--diff`, `--hash` and style's `--all` stay with their own checks. Rule flags name the check: `--disable spell/SpellCheck`. `--only` and `--skip` take check names. A check that can't run (its backend missing, say) doesn't stop the others; the run then exits 3 after reporting theirs. A spelling or style problem on a secret the secrets check found is left out, since the secrets problem covers it and Harper would echo the secret in its message.
+
+`checks redact` isn't a check: it writes its input (one file or stdin, read as text) to stdout with every secret the secrets rules find masked as `[REDACTED:<rule>]`, for sharing a log or a capture: `checks redact < capture.log > shareable.log`. Only the secret is replaced, not the text around it, and allowed values are masked too. `--term` and `--terms` (one per line) replace client names, matched as whole words in any case, with `[CLIENT]`; `--host` renames a host, IP or range (`host-1`, `ip-1`, `net-1`), its subdomains and the IPs in a range included. `--dry-run` reports each change as a problem instead, with a secret shown only as a masked preview. Settings: `redact.terms` (a string, or `{term, label}`) and `redact.hosts`. rpt-redact does the same to an assembled rpt report and its evidence.
 
 `lint --diff` prints the fixes rumdl would make as one unified diff and changes nothing. `spell --word` and `--words` accept words for this run. `style --style` replaces the list of styles, and `--all` adds Vale's suggestions. `secrets --hash` prints each secret's SHA-256, place, rule and preview instead of problems, for the allow list.
 
@@ -120,6 +123,9 @@ style:
   styles: [rpt, Acme]      # folders in ~/.config/checks/styles/
   disable: [rpt.Absolutes]
   suggestions: false
+redact:
+  terms: [Acme, {term: web01, label: SERVER}]
+  hosts: [acme.local, 10.0.0.0/24]
 secrets:
   disable: [generic-api-key]
   evidence: true

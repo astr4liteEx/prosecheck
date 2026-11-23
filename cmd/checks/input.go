@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -108,8 +109,8 @@ func (r *runner) format(src, name string, b []byte) string {
 func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 	for rec, err := range sdk.Records(bytes.NewReader(b)) {
 		if le, ok := errors.AsType[*sdk.LineError](err); ok {
-			r.out.Notice("%s:%d: not a record: %v", name, le.Line, le.Err)
-			r.failed++
+			// rpt's form: an error problem at the line (exit 1).
+			r.out.Add(sdk.Problem{Path: name, Line: le.Line, Rule: "input", Level: sdk.Error, Message: fmt.Sprintf("not a record: %v", le.Err)})
 			continue
 		}
 		if err != nil {

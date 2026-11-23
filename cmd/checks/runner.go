@@ -151,7 +151,11 @@ func (s *sources) onSecret(p sdk.Problem) bool {
 
 func newRunner(c check, args []string, stdin io.Reader, stdout, stderr io.Writer) (*runner, error) {
 	r := &runner{check: c, flags: map[string][]string{}, stdin: stdin, stdout: stdout, stderr: stderr}
-	specs := append(slices.Clone(commonFlags), c.flags...)
+	common := commonFlags
+	if c.name == redactCmd.name {
+		common = []flagSpec{{"name", true}, {"config", true}}
+	}
+	specs := append(slices.Clone(common), c.flags...)
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == "-" || !strings.HasPrefix(a, "-") {
@@ -323,6 +327,10 @@ type config struct {
 		Allow    []allow  `yaml:"allow"`
 		Evidence *bool    `yaml:"evidence"`
 	} `yaml:"secrets"`
+	Redact struct {
+		Terms []term   `yaml:"terms"`
+		Hosts []string `yaml:"hosts"`
+	} `yaml:"redact"`
 }
 
 // allow accepts one known secret by its SHA-256.

@@ -96,7 +96,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		return setup(ctx, &http.Client{Timeout: 5 * time.Minute}, root.Pins(), stdout, stderr)
 	}
-	all := append(slices.Clone(cmds), allCmd)
+	all := append(slices.Clone(cmds), allCmd, redactCmd)
 	i := slices.IndexFunc(all, func(c check) bool { return c.name == args[0] })
 	if i < 0 {
 		fmt.Fprintf(stderr, "%s: unknown command %q\n", prog, args[0])
@@ -106,6 +106,9 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	c := all[i]
 	if len(args) == 2 && args[1] == "--describe" {
 		d := describe{Summary: c.summary, Usage: c.usage, Version: root.Version(), Input: "records", Output: "records", Roles: []string{"checker"}}
+		if c.name == redactCmd.name {
+			d = describe{Summary: c.summary, Usage: c.usage, Version: root.Version(), Input: "text", Output: "text"}
+		}
 		if c.name == allCmd.name {
 			// No checker role: a tool running every checker (rpt-tui's c)
 			// would otherwise run each check twice.
@@ -127,7 +130,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 func usage(w io.Writer) {
 	fmt.Fprintf(w, "checks %s: check writing before it goes out\n\nusage:\n", root.Version())
-	for _, c := range append(slices.Clone(cmds), allCmd) {
+	for _, c := range append(slices.Clone(cmds), allCmd, redactCmd) {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
 	}
 	fmt.Fprintf(w, "  %-8s %s\n  %-8s %s\n\n", "setup", "Download the pinned backends", "version", "Print the version and the pinned backends")
