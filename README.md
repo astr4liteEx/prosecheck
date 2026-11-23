@@ -10,7 +10,7 @@ checks lint --diff README.md
 { rpt finding get --json --lines; rpt evidence get --json; } | checks secrets | jq 'select(.kind == "problem")'
 ```
 
-It is built for pentest write-ups: a word list of tools and protocols, a house style for findings, secret rules for NTLM, NetNTLM and Kerberos hashes, and spelling hits inside hostnames dropped. Nothing leaves the machine except `checks setup`'s downloads.
+It is built for pentest write-ups: a word list of tools and protocols, a house style for findings, secret rules for NTLM, NetNTLM and Kerberos hashes, and spelling hits inside hostnames, and on tokens such as keys and hashes, dropped. `spell` never echoes a key: a token-shaped word (12 or more characters with letters and digits, like `q7Rz2Xv9…`) isn't checked, and one quoted in a message is shown as a masked preview. Nothing leaves the machine except `checks setup`'s downloads.
 
 ## Checks
 

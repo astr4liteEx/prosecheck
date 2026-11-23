@@ -67,3 +67,22 @@ func TestUnknownRules(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestTokenLike(t *testing.T) {
+	for w, want := range map[string]bool{
+		"q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs":  true,
+		"YWRtaW46UzNjcjN0UGFzcw==":         true,
+		"8846f7eaee8fb117ad06bdd830b7586c": true,
+		"recieved":                         false,
+		"web01":                            false,
+		"internationalisation":             false,
+		"CVE-2024-3094":                    false,
+	} {
+		if TokenLike(w) != want {
+			t.Errorf("TokenLike(%q) = %v", w, !want)
+		}
+	}
+	if got := MaskTokens("Did you mean to spell `q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs` this way? `recieved`"); got != "Did you mean to spell `q7Rz…(31 chars)` this way? `recieved`" {
+		t.Errorf("MaskTokens: %q", got)
+	}
+}

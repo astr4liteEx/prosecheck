@@ -248,10 +248,9 @@ func TestAll(t *testing.T) {
 	if r.code != 1 {
 		t.Errorf("exit %d, want 1 (a secret is an error)", r.code)
 	}
-	// spell would echo the key ("Did you mean to spell ..."); all drops a
-	// spelling problem on a secret, so the key is printed nowhere.
-	if strings.Contains(r.stdout+r.stderr, "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs") || !strings.Contains(r.stderr, "on secrets left out") {
-		t.Errorf("secret printed, or nothing dropped:\n%s", r.stderr)
+	// The key is printed nowhere: not by secrets, nor echoed by spell.
+	if strings.Contains(r.stdout+r.stderr, "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs") {
+		t.Errorf("secret printed:\n%s", r.stderr)
 	}
 	order := []string{}
 	for _, p := range r.problems {
@@ -333,5 +332,16 @@ func TestSourcesMask(t *testing.T) {
 	}
 	if !on(7, 12) || !on(1, 7) || on(1, 5) || on(14, 16) {
 		t.Error("onSecret")
+	}
+}
+
+// spell never echoes a token-shaped word: Harper would quote it in "Did
+// you mean to spell ...".
+func TestSpellNoEcho(t *testing.T) {
+	testenv.Backend(t, "harper-cli")
+	const key = "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs"
+	r := checks(t, "The key was "+key+" and we recieved it.\n", "spell")
+	if strings.Contains(r.stdout+r.stderr, key) || r.has("spell/SpellCheck") == nil {
+		t.Errorf("%s\n%s", r.stdout, r.stderr)
 	}
 }

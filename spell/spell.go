@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/astr4liteEx/rpt/sdk"
 
@@ -210,6 +211,12 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 					p.Column = pc.Col + doc.ByteColumn(pc.Text, l.Column) - 1
 				}
 			}
+			// A token isn't a word: a key or hash Harper flags would be
+			// echoed in its message. The secrets check reports it.
+			if TokenLike(l.MatchedText) {
+				continue
+			}
+			p.Message = MaskTokens(p.Message)
 			line := d.Line(p.Line)
 			if p.Column > 0 && l.MatchedText != "" && strings.HasPrefix(line[min(p.Column-1, len(line)):], l.MatchedText) {
 				p.EndColumn = p.Column + len(l.MatchedText) - 1
@@ -303,3 +310,41 @@ func InHostname(line string, col, n int) bool {
 }
 
 func isSpace(b byte) bool { return b == ' ' || b == '\t' || b == '\r' || b == '\n' }
+
+// token is a run of the characters keys, hashes and base64 are made of.
+var token = regexp.MustCompile("[A-Za-z0-9+/=_-]{12,}")
+
+// TokenLike reports whether w looks like a key, hash or encoded value
+// rather than a word: 12 or more key characters, with letters and digits
+// both, and few dashes (CVE-2024-3094 is a word to a reader).
+func TokenLike(w string) bool {
+	if !token.MatchString(w) || len(token.FindString(w)) != len(w) {
+		return false
+	}
+	letters, digits := 0, 0
+	for _, r := range w {
+		switch {
+		case unicode.IsLetter(r):
+			letters++
+		case unicode.IsDigit(r):
+			digits++
+		}
+	}
+	return letters > 0 && digits > 0 && strings.Count(w, "-") < 2
+}
+
+// quoted is a backtick-quoted span in a Harper message.
+var quoted = regexp.MustCompile("`([^`]*)`")
+
+// MaskTokens shows each token-like quoted span in msg as a masked preview
+// (first four characters and the length), as the secrets check does.
+func MaskTokens(msg string) string {
+	return quoted.ReplaceAllStringFunc(msg, func(q string) string {
+		w := q[1 : len(q)-1]
+		if !TokenLike(w) {
+			return q
+		}
+		r := []rune(w)
+		return fmt.Sprintf("`%s…(%d chars)`", string(r[:4]), len(r))
+	})
+}
