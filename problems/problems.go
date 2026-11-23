@@ -68,13 +68,31 @@ func (o *Out) Pass(p sdk.Problem) {
 	o.emit(p)
 }
 
-func (o *Out) emit(p sdk.Problem) {
+// Seen counts a problem another command printed, which the caller has
+// passed on itself (its record and stderr line): it counts toward the exit
+// code and shows in the terminal view, and nothing else is written.
+func (o *Out) Seen(p sdk.Problem) {
+	o.level(p)
+	if o.diag {
+		o.seen = append(o.seen, p)
+	}
+}
+
+// Diag reports whether problems show in the terminal view at Flush rather
+// than as stderr lines.
+func (o *Out) Diag() bool { return o.diag }
+
+func (o *Out) level(p sdk.Problem) {
 	switch p.Level {
 	case sdk.Error:
 		o.errors = true
 	default:
 		o.warns = true
 	}
+}
+
+func (o *Out) emit(p sdk.Problem) {
+	o.level(p)
 	if o.records {
 		if err := sdk.Emit(o.stdout, p); err != nil && o.err == nil {
 			o.err = err
@@ -152,6 +170,10 @@ func Text(prog string, p sdk.Problem) string {
 	level := ""
 	if p.Level != sdk.Error {
 		level = "warning: "
+	}
+	if p.Path == "" {
+		// A problem about no file, such as a checker that failed.
+		return fmt.Sprintf("%s: %s%s [%s]", prog, level, p.Message, p.Rule)
 	}
 	return fmt.Sprintf("%s: %s: %s%s [%s]", prog, Where(p), level, p.Message, p.Rule)
 }
