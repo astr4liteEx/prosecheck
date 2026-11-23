@@ -1,9 +1,10 @@
 // Command checks reviews writing before it goes out: Markdown lint,
 // spelling and grammar, house style, and secrets, each by a pinned offline
 // backend. It reads plain text, Markdown, or rpt records, and writes
-// problem records (a table on a terminal):
+// problem records (on a terminal, compiler-style problems, as rpt shows
+// them):
 //
-//	checks lint|spell|style|secrets [<file>...] [flags]
+//	checks lint|spell|style|secrets|all [<file>...] [flags]
 //	checks setup
 //	checks version [--json]
 //
@@ -24,7 +25,11 @@ import (
 
 	root "github.com/astr4liteEx/checks"
 	"github.com/astr4liteEx/checks/backend"
+	"github.com/astr4liteEx/checks/lint"
 	"github.com/astr4liteEx/checks/problems"
+	"github.com/astr4liteEx/checks/secrets"
+	"github.com/astr4liteEx/checks/spell"
+	"github.com/astr4liteEx/checks/style"
 )
 
 const prog = "checks"
@@ -45,13 +50,24 @@ type check struct {
 	name, summary, usage string
 	flags                []flagSpec // its own, besides the common ones
 	run                  func(ctx context.Context, r *runner) int
+	backend              string
+	check                checkFunc
+	evidence             bool // it reads text evidence (secrets)
 }
 
+// cmds are the checks, in the order checks all reports them.
 var cmds = []check{
-	{name: "lint", summary: "Lint Markdown with rumdl", usage: "checks lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint},
-	{name: "spell", summary: "Check spelling and grammar with Harper", usage: "checks spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runSpell},
-	{name: "style", summary: "Check wording and house style with Vale", usage: "checks style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runStyle},
-	{name: "secrets", summary: "Find secrets with betterleaks", usage: "checks secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets},
+	{name: "lint", summary: "Lint Markdown with rumdl", usage: "checks lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint, backend: lint.Backend, check: checkLint},
+	{name: "spell", summary: "Check spelling and grammar with Harper", usage: "checks spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runCheck, backend: spell.Backend, check: checkSpell},
+	{name: "style", summary: "Check wording and house style with Vale", usage: "checks style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runCheck, backend: style.Backend, check: checkStyle},
+	{name: "secrets", summary: "Find secrets with betterleaks", usage: "checks secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets, backend: secrets.Backend, check: checkSecrets, evidence: true},
+}
+
+// allCmd runs every check at once. It isn't in cmds, which are what it runs.
+var allCmd = check{
+	name: "all", summary: "Run every check: lint, spell, style and secrets",
+	usage: "checks all [<file>...] [--only <check>,...] [--skip <check>,...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... [--style <name>]... [--no-evidence] " + commonUsage,
+	flags: allFlags, run: runAll, evidence: true,
 }
 
 const commonUsage = "[--input auto|text|markdown|records] [--name <path>] [--config <file>] [--disable <rule>]... [--enable <rule>]... [--strict]"
@@ -80,15 +96,22 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		return setup(ctx, &http.Client{Timeout: 5 * time.Minute}, root.Pins(), stdout, stderr)
 	}
-	i := slices.IndexFunc(cmds, func(c check) bool { return c.name == args[0] })
+	all := append(slices.Clone(cmds), allCmd)
+	i := slices.IndexFunc(all, func(c check) bool { return c.name == args[0] })
 	if i < 0 {
 		fmt.Fprintf(stderr, "%s: unknown command %q\n", prog, args[0])
 		usage(stderr)
 		return problems.ExitUsage
 	}
-	c := cmds[i]
+	c := all[i]
 	if len(args) == 2 && args[1] == "--describe" {
-		return printJSON(stdout, describe{Summary: c.summary, Usage: c.usage, Version: root.Version(), Input: "records", Output: "records", Roles: []string{"checker"}})
+		d := describe{Summary: c.summary, Usage: c.usage, Version: root.Version(), Input: "records", Output: "records", Roles: []string{"checker"}}
+		if c.name == allCmd.name {
+			// No checker role: a tool running every checker (rpt-tui's c)
+			// would otherwise run each check twice.
+			d.Roles = nil
+		}
+		return printJSON(stdout, d)
 	}
 	if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
 		fmt.Fprintf(stdout, "%s\nusage: %s\n", c.summary, c.usage)
@@ -104,11 +127,11 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 func usage(w io.Writer) {
 	fmt.Fprintf(w, "checks %s: check writing before it goes out\n\nusage:\n", root.Version())
-	for _, c := range cmds {
+	for _, c := range append(slices.Clone(cmds), allCmd) {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
 	}
 	fmt.Fprintf(w, "  %-8s %s\n  %-8s %s\n\n", "setup", "Download the pinned backends", "version", "Print the version and the pinned backends")
-	fmt.Fprintf(w, "Each check reads the files given, else stdin, and writes problem records\n(a table on a terminal). checks <check> --help gives its flags.\n")
+	fmt.Fprintf(w, "Each check reads the files given, else stdin, and writes problem records;\non a terminal it shows the problems with their source lines.\nchecks <check> --help gives its flags.\n")
 }
 
 func printJSON(w io.Writer, v any) int {

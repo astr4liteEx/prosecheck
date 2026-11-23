@@ -1,7 +1,8 @@
-// Package problems is how a check reports: problem records (rpt's kind,
-// which any tool may emit) on stdout and one line each on stderr, or one
-// table when stdout is a terminal, and the exit code that follows from
-// them. checks and the rpt plugins built on it share it; each names
+// Package problems is how a check reports, the way rpt does: problem
+// records (rpt's kind, which any tool may emit) on stdout unless it is a
+// terminal; on stderr, one line each, or on a terminal the problems
+// compiler-style with their source lines; and the exit code that follows
+// from them. checks and the rpt plugins built on it share it; each names
 // itself in the stderr prefix.
 package problems
 
@@ -9,10 +10,8 @@ import (
 	"cmp"
 	"fmt"
 	"io"
-	"os"
 	"slices"
 	"strings"
-	"text/tabwriter"
 	"unicode/utf8"
 
 	"github.com/astr4liteEx/rpt/sdk"
@@ -28,13 +27,17 @@ const (
 	ExitFailed   = 3 // the check couldn't run; the output says nothing about the report
 )
 
-// Out collects one run's problems and writes them as they come: each as a
-// record on stdout and a line on stderr. When stdout is a terminal it writes
-// only a table, at Flush.
+// Out collects one run's problems. Each goes to stdout as a record as it
+// comes, unless stdout is a terminal. On stderr each is one line as it
+// comes, or, when stderr is a terminal, all of them compiler-style at
+// Flush, sorted, with their source lines and totals.
 type Out struct {
 	prog, command  string
 	stdout, stderr io.Writer
-	table          bool
+	records, diag  bool
+	// Source gives a problem's source line for the terminal view; the
+	// view leaves the line out without it.
+	Source Source
 	// Strict makes a warning fail the run too (--strict, strict: true). The
 	// problems keep their levels.
 	Strict bool
@@ -46,20 +49,9 @@ type Out struct {
 }
 
 // New starts the output of program prog (its stderr prefix: "checks",
-// "rpt-lint"), whose problems carry command (their command member). A table
-// replaces the records when stdout is a terminal.
+// "rpt-lint"), whose problems carry command (their command member).
 func New(prog, command string, stdout, stderr io.Writer) *Out {
-	return &Out{prog: prog, command: command, stdout: stdout, stderr: stderr, table: IsTerminal(stdout)}
-}
-
-// IsTerminal reports whether w is a terminal (a character device).
-func IsTerminal(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+	return &Out{prog: prog, command: command, stdout: stdout, stderr: stderr, records: !IsTerminal(stdout), diag: IsTerminal(stderr)}
 }
 
 // Add reports a problem this program found: it sets Kind and Command.
@@ -83,12 +75,14 @@ func (o *Out) emit(p sdk.Problem) {
 	default:
 		o.warns = true
 	}
-	if o.table {
+	if o.records {
+		if err := sdk.Emit(o.stdout, p); err != nil && o.err == nil {
+			o.err = err
+		}
+	}
+	if o.diag {
 		o.seen = append(o.seen, p)
 		return
-	}
-	if err := sdk.Emit(o.stdout, p); err != nil && o.err == nil {
-		o.err = err
 	}
 	fmt.Fprintln(o.stderr, Text(o.prog, p))
 }
@@ -105,12 +99,14 @@ func (o *Out) Fail(format string, args ...any) int {
 	return ExitFailed
 }
 
-// Flush writes the table, when stdout is a terminal, and returns the exit
-// code: ExitProblems for an error (or a warning under Strict), else ExitOK.
-// A failed write to stdout is ExitFailed.
+// Flush writes the terminal view, when stderr is a terminal, and returns
+// the exit code: ExitProblems for an error (or a warning under Strict), else
+// ExitOK. A failed write to stdout is ExitFailed.
 func (o *Out) Flush() int {
-	if o.table && len(o.seen) > 0 {
-		o.writeTable()
+	if o.diag && len(o.seen) > 0 {
+		slices.SortStableFunc(o.seen, Compare)
+		WriteDiagnostics(Styled(o.stderr), o.seen, o.Source)
+		o.seen = nil
 	}
 	if o.err != nil {
 		fmt.Fprintf(o.stderr, "%s: writing output: %v\n", o.prog, o.err)
@@ -122,17 +118,9 @@ func (o *Out) Flush() int {
 	return ExitOK
 }
 
-// Table reports whether the output is a table for people.
-func (o *Out) Table() bool { return o.table }
-
-func (o *Out) writeTable() {
-	slices.SortStableFunc(o.seen, Compare)
-	tw := tabwriter.NewWriter(o.stdout, 0, 0, 2, ' ', 0)
-	for _, p := range o.seen {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", Where(p), p.Level, p.Rule, p.Message)
-	}
-	tw.Flush()
-}
+// Records reports whether stdout gets records: it isn't a terminal. A
+// check passes its input records through only then, as rpt does.
+func (o *Out) Records() bool { return o.records }
 
 // Compare orders problems by path, line, column and rule.
 func Compare(a, b sdk.Problem) int {

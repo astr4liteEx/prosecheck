@@ -2,6 +2,7 @@ package problems
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -91,5 +92,40 @@ func TestFail(t *testing.T) {
 	}
 	if errOut.String() != "rpt-spag: harper-cli not found; run rpt plugins-setup backends\n" {
 		t.Errorf("stderr = %q", errOut.String())
+	}
+}
+
+// /dev/null is a character device but not a terminal: output sent there
+// must stay records, so stderr still gets its lines.
+func TestDevNullIsNotATerminal(t *testing.T) {
+	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if IsTerminal(f) {
+		t.Error("/dev/null taken for a terminal")
+	}
+}
+
+// The terminal view is rpt's: level[rule] message, the place, the source
+// line with a caret under the span, and totals.
+func TestWriteDiagnostics(t *testing.T) {
+	var b strings.Builder
+	src := func(path string, n int) (string, bool) { return "The client recieved it.", path == "-" && n == 1 }
+	WriteDiagnostics(Styled(&b), []sdk.Problem{
+		{Path: "-", Line: 1, Column: 12, EndColumn: 19, Rule: "spell/SpellCheck", Level: sdk.Warning, Message: "Did you mean `received`?"},
+		{Path: "log", Line: 2, Column: 3, Rule: "secrets/x", Level: sdk.Error, Message: "possible secret\x1b[31m"},
+	}, src)
+	want := "warning[spell/SpellCheck] Did you mean `received`?\n" +
+		"  --> -:1:12\n" +
+		"   |\n" +
+		" 1 | The client recieved it.\n" +
+		"   |            ^^^^^^^^\n\n" +
+		"error[secrets/x] possible secret\\x1b[31m\n" +
+		"  --> log:2:3\n\n" +
+		"1 error, 1 warning\n"
+	if b.String() != want {
+		t.Errorf("got\n%s\nwant\n%s", b.String(), want)
 	}
 }

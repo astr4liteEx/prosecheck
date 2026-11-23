@@ -39,7 +39,7 @@ func (r *runner) read(pass bool) (*input, int) {
 		}
 		sources = []string{"-"}
 	}
-	pass = pass && !r.out.Table()
+	pass = pass && r.out.Records()
 	for _, src := range sources {
 		var b []byte
 		var err error
@@ -71,6 +71,12 @@ func (r *runner) read(pass bool) (*input, int) {
 	}
 	for _, d := range in.docs {
 		d.AddCaptions(in.evidence)
+	}
+	r.src.add(in.docs...)
+	// A chain of plain files (checks lint a.md | checks spell) hands the
+	// next check only problem records: say so rather than pass silently.
+	if in.records && len(in.docs) == 0 && (len(in.evidence) == 0 || !r.check.evidence) {
+		r.out.Notice("nothing to check: the records hold no finding or page read with --lines (only rpt records chain; check plain files with checks all)")
 	}
 	return in, -1
 }
@@ -168,7 +174,4 @@ func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines) {
 	}
 }
 
-func isTerminal(f *os.File) bool {
-	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
-}
+func isTerminal(f *os.File) bool { return problems.IsTerminal(f) }

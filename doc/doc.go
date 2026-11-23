@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -41,7 +42,10 @@ type Doc struct {
 	// rpt finding's title and its image captions. spell checks them.
 	Pieces []Piece
 
-	lines []string
+	// lines is Text split, made once on first use; checks may share a
+	// document across goroutines (checks all).
+	lines     []string
+	linesOnce sync.Once
 }
 
 // Piece is a span of prose outside a document's body, and where it sits in
@@ -55,9 +59,7 @@ type Piece struct {
 // Line is the document's nth line (1-based) without its line ending, or ""
 // when it has none.
 func (d *Doc) Line(n int) string {
-	if d.lines == nil {
-		d.lines = strings.Split(string(d.Text), "\n")
-	}
+	d.linesOnce.Do(func() { d.lines = strings.Split(string(d.Text), "\n") })
 	if n < 1 || n > len(d.lines) {
 		return ""
 	}

@@ -1,8 +1,9 @@
 # checks
 
-`checks` reviews writing before it goes out: Markdown lint, spelling and grammar, house style, and secrets. Each check wraps one pinned, offline tool. It reads plain text, Markdown or rpt records, and writes problem records as JSON Lines (a table on a terminal), so it sits in a shell pipeline like any filter.
+`checks` reviews writing before it goes out: Markdown lint, spelling and grammar, house style, and secrets. Each check wraps one pinned, offline tool. It reads plain text, Markdown or rpt records, and writes problem records as JSON Lines, so it sits in a shell pipeline like any filter. On a terminal it shows the problems the way rpt does.
 
 ```sh
+checks all notes.md
 checks spell notes.txt
 checks secrets < capture.log
 checks lint --diff README.md
@@ -38,6 +39,7 @@ checks setup
 ## Usage
 
 ```text
+checks all     [<file>...] [--only <check>,...] [--skip <check>,...]
 checks lint    [<file>...] [--diff]
 checks spell   [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]...
 checks style   [<file>...] [--style <name>]... [--all]
@@ -56,6 +58,8 @@ Every check also takes:
 | `--disable <rule>`, `--enable <rule>` | Turn a rule off, or a shipped-off rule back on. Repeatable. |
 | `--strict` | Warnings make the exit code 1 too. |
 
+`checks all` runs every check on one read of the input, in parallel, and reports them together in the order lint, spell, style, secrets. It takes the common flags and those of spell and style, plus `--no-evidence`; `--diff`, `--hash` and style's `--all` stay with their own checks. Rule flags name the check: `--disable spell/SpellCheck`. `--only` and `--skip` take check names. A check that can't run (its backend missing, say) doesn't stop the others; the run then exits 3 after reporting theirs. A spelling or style problem on a secret the secrets check found is left out, since the secrets problem covers it and Harper would echo the secret in its message.
+
 `lint --diff` prints the fixes rumdl would make as one unified diff and changes nothing. `spell --word` and `--words` accept words for this run. `style --style` replaces the list of styles, and `--all` adds Vale's suggestions. `secrets --hash` prints each secret's SHA-256, place, rule and preview instead of problems, for the allow list.
 
 Each check, given `--describe` alone, prints one line of JSON describing itself, as the [chainable tools convention](../../conventions/chainable-tools.md) asks.
@@ -63,16 +67,37 @@ Each check, given `--describe` alone, prints one line of JSON describing itself,
 ## Input
 
 - **Text and Markdown**: the files given, else stdin. Problems name the path as given.
+- **Chaining**: each check passes rpt records through, so `rpt finding get --json --lines | checks spell | checks style` checks the findings twice over. A chain of plain files doesn't work: `checks lint a.md | checks spell` hands spell only lint's problem records, and it says there is nothing to check. Use `checks all a.md`.
 - **rpt records**: a stream from `rpt finding get --json --lines` and `rpt page get --json --lines` (the files they name are checked, with their titles), plus `rpt evidence get --json` (image captions for `spell`; text evidence for `secrets`, up to 10 MiB each, images skipped). Problems carry the record's report-relative `path` and `rev`, so rpt and rpt-tui can act on them. A finding read without `--lines` names no file and is skipped with a notice. Every record passes through to stdout unchanged, before the problems; a line that isn't a record is reported and dropped, and the run exits 1.
 
 ## Output
 
-On a terminal, a table. Otherwise each problem is a JSON Lines [`problem` record](https://github.com/astr4liteEx/rpt/blob/main/schema/problem.schema.json) (rpt's kind) on stdout, and one line on stderr:
+Output follows rpt's. Each problem is a JSON Lines [`problem` record](https://github.com/astr4liteEx/rpt/blob/main/schema/problem.schema.json) (rpt's kind) on stdout, unless stdout is a terminal, and one line on stderr:
 
 ```text
 {"kind":"problem","path":"-","line":1,"column":12,"rule":"spell/SpellCheck","level":"warning","message":"Did you mean to spell `recieved` this way?","command":"checks","suggestions":["received","receive","relieved"],"end_column":19}
 checks: -:1:12: warning: Did you mean to spell `recieved` this way? [spell/SpellCheck]
 ```
+
+When stderr is a terminal, the problems are shown instead as rpt shows them, sorted by place, in the terminal's own colours (none under `NO_COLOR`), with totals:
+
+```text
+warning[spell/SpellCheck] Did you mean to spell `recieved` this way?
+  --> notes.md:3:24
+   |
+ 3 | During the pen test we recieved creds for acme-web01.acme.local.
+   |                        ^^^^^^^^
+
+error[secrets/generic-api-key] possible secret (generic-api-key): q7Rz…(31 chars)
+  --> notes.md:4:25
+   |
+ 4 | The log held api_key = "*******************************".
+   |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+1 error, 1 warning
+```
+
+A secret the secrets check found is masked in every line shown. Control characters in documents and messages are shown as escapes, so a document can't drive the terminal.
 
 Rules are the backend's own names prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/rpt.Terms`, `secrets/generic-api-key`, plus `secrets/inlineAllow` and `secrets/evidenceTooLarge`. Columns are 1-based bytes.
 

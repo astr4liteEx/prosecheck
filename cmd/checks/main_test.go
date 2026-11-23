@@ -11,6 +11,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
+	"github.com/astr4liteEx/checks/backend"
+	"github.com/astr4liteEx/checks/doc"
 	"github.com/astr4liteEx/checks/internal/testenv"
 	"github.com/astr4liteEx/checks/secrets"
 )
@@ -227,5 +229,109 @@ func TestBadConfig(t *testing.T) {
 	cfg := write(t, "c.yaml", "spel:\n  words: [x]\n")
 	if r := checks(t, "x\n", "spell", "--config", cfg); r.code != 3 || !strings.Contains(r.stderr, "field spel not found") {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+}
+
+// checks all runs every check on one read of the input, in the checks'
+// order, rules named with their check.
+func TestAll(t *testing.T) {
+	for _, b := range []string{"rumdl", "harper-cli", "vale", "betterleaks"} {
+		testenv.Backend(t, b)
+	}
+	md := write(t, "notes.md", "# Findings Summary\n\nDuring the pen test we recieved a key: api_key = \"q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs\".\nClick [here](https://wiki.example) for more.\n")
+	r := checks(t, "", "all", md)
+	for _, rule := range []string{"lint/MD059", "spell/SpellCheck", "style/rpt.Terms", "style/rpt.Headings", "secrets/generic-api-key"} {
+		if r.has(rule) == nil {
+			t.Errorf("no %s: %+v\n%s", rule, r.problems, r.stderr)
+		}
+	}
+	if r.code != 1 {
+		t.Errorf("exit %d, want 1 (a secret is an error)", r.code)
+	}
+	// spell would echo the key ("Did you mean to spell ..."); all drops a
+	// spelling problem on a secret, so the key is printed nowhere.
+	if strings.Contains(r.stdout+r.stderr, "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs") || !strings.Contains(r.stderr, "on secrets left out") {
+		t.Errorf("secret printed, or nothing dropped:\n%s", r.stderr)
+	}
+	order := []string{}
+	for _, p := range r.problems {
+		c, _, _ := strings.Cut(p.Rule, "/")
+		if len(order) == 0 || order[len(order)-1] != c {
+			order = append(order, c)
+		}
+	}
+	if strings.Join(order, ",") != "lint,spell,style,secrets" {
+		t.Errorf("order %v", order)
+	}
+
+	r = checks(t, "", "all", "--only", "spell,style", "--skip", "style", "--disable", "spell/SpellCheck", md)
+	for _, p := range r.problems {
+		if !strings.HasPrefix(p.Rule, "spell/") || p.Rule == "spell/SpellCheck" {
+			t.Errorf("--only/--skip/--disable let through %s", p.Rule)
+		}
+	}
+	for _, args := range [][]string{{"all", "--disable", "SpellCheck", md}, {"all", "--only", "grammar", md}, {"all", "--diff", md}} {
+		if r := checks(t, "", args...); r.code != 2 {
+			t.Errorf("%v: exit %d, want 2: %s", args, r.code, r.stderr)
+		}
+	}
+	// Records chain through all as through one check.
+	rec := `{"kind":"scope","id":"S-1","host":"10.0.0.5"}`
+	if r := checks(t, rec+"\n", "all"); !strings.HasPrefix(r.stdout, rec+"\n") {
+		t.Errorf("records not passed through: %s", r.stdout)
+	}
+	var d describe
+	if r := checks(t, "", "all", "--describe"); json.Unmarshal([]byte(r.stdout), &d) != nil || d.Roles != nil {
+		t.Errorf("all --describe: %s", r.stdout)
+	}
+}
+
+// A check that can't run doesn't stop the others; the exit is 3.
+func TestAllOneCheckFails(t *testing.T) {
+	testenv.Backend(t, "harper-cli")
+	dir := t.TempDir()
+	harper, _ := backend.Find("harper-cli")
+	os.Symlink(harper.Path, filepath.Join(dir, "harper-cli"))
+	t.Setenv(backend.EnvDir, dir)
+	t.Setenv("PATH", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	r := checks(t, "Teh client recieved it.\n", "all")
+	if r.code != 3 || r.has("spell/SpellCheck") == nil || !strings.Contains(r.stderr, "checks: lint: couldn't check: rumdl not found") {
+		t.Errorf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
+	}
+}
+
+// Problem records alone (a chain of plain files) give a check nothing to
+// check, and it says so.
+func TestNothingToCheck(t *testing.T) {
+	testenv.Backend(t, "harper-cli")
+	p := `{"kind":"problem","path":"a.md","line":1,"rule":"lint/MD001","level":"warning","message":"x","command":"checks"}`
+	r := checks(t, p+"\n", "spell")
+	if r.code != 0 || !strings.Contains(r.stderr, "nothing to check") || !strings.HasPrefix(r.stdout, p+"\n") {
+		t.Errorf("exit %d: %s", r.code, r.stderr)
+	}
+}
+
+// The terminal view's source lines never show a secret: its bytes are *.
+func TestSourcesMask(t *testing.T) {
+	s := &sources{docs: map[string]*doc.Doc{}, masks: map[string][][2]int{}}
+	text := "first\r\nkey = abc123 end\nlast"
+	s.add(&doc.Doc{Path: "a", Text: []byte(text)})
+	start := strings.Index(text, "abc123")
+	s.mask("a", start, start+6)
+	if l, ok := s.line("a", 2); !ok || l != "key = ****** end" {
+		t.Errorf("line 2: %q", l)
+	}
+	if l, _ := s.line("a", 1); l != "first" {
+		t.Errorf("line 1: %q", l)
+	}
+	if _, ok := s.line("a", 4); ok {
+		t.Error("line 4 exists")
+	}
+	on := func(col, end int) bool {
+		return s.onSecret(sdk.Problem{Path: "a", Line: 2, Column: col, EndColumn: end})
+	}
+	if !on(7, 12) || !on(1, 7) || on(1, 5) || on(14, 16) {
+		t.Error("onSecret")
 	}
 }
