@@ -7,6 +7,7 @@ package lint
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -161,7 +162,11 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	if err != nil {
 		return nil, err
 	}
-	var out []sdk.Problem
+	type hit struct {
+		doc int
+		p   sdk.Problem
+	}
+	var found []hit
 	for _, h := range hits {
 		i := index(h.File, docs)
 		if i < 0 {
@@ -172,7 +177,16 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 		if h.Line > 0 {
 			p.Column = doc.ByteColumn(d.Line(h.Line), h.Column)
 		}
-		out = append(out, p)
+		found = append(found, hit{i, p})
+	}
+	// rumdl checks files in parallel, so its order varies from run to
+	// run: put the problems in the documents' order, then by place.
+	slices.SortStableFunc(found, func(a, b hit) int {
+		return cmp.Or(cmp.Compare(a.doc, b.doc), cmp.Compare(a.p.Line, b.p.Line), cmp.Compare(a.p.Column, b.p.Column), strings.Compare(a.p.Rule, b.p.Rule))
+	})
+	var out []sdk.Problem
+	for _, h := range found {
+		out = append(out, h.p)
 	}
 	return out, nil
 }
