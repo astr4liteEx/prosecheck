@@ -1,4 +1,4 @@
-package checks
+package themis
 
 import (
 	"regexp"
@@ -7,7 +7,7 @@ import (
 
 func TestVersionsParse(t *testing.T) {
 	v := Pins()
-	if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(v.Checks) {
+	if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(v.Themis) {
 		t.Errorf("versions: %+v", v)
 	}
 	for name, b := range v.Backends {
@@ -28,7 +28,7 @@ func TestVersionsParse(t *testing.T) {
 }
 
 func TestParseVersionsErrors(t *testing.T) {
-	for _, bad := range []string{"backends: {}\n", "checks: v0.1.0\nbackends: {x: {}}\n", "::"} {
+	for _, bad := range []string{"backends: {}\n", "themis: v0.1.0\nbackends: {x: {}}\n", "::"} {
 		if _, err := ParseVersions([]byte(bad)); err == nil {
 			t.Errorf("%q parsed", bad)
 		}

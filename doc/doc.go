@@ -1,4 +1,4 @@
-// Package doc is what every checks check reads: a document, which is a
+// Package doc is what every themis check reads: a document, which is a
 // text and the name its problems carry, and is either Markdown or plain
 // text. Documents come from files, from stdin, or from rpt records (a
 // finding or page read with --lines, which names its file).
@@ -43,7 +43,7 @@ type Doc struct {
 	Pieces []Piece
 
 	// lines is Text split, made once on first use; checks may share a
-	// document across goroutines (checks all).
+	// document across goroutines (themis all).
 	lines     []string
 	linesOnce sync.Once
 }

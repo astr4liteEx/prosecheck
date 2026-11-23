@@ -31,8 +31,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -45,7 +45,7 @@ var shippedRules string
 // disabled, then the shipped rules.
 func Config(disabled []string) string {
 	var b strings.Builder
-	b.WriteString("title = 'checks'\n\n[extend]\nuseDefault = true\ndisabledRules = [")
+	b.WriteString("title = 'themis'\n\n[extend]\nuseDefault = true\ndisabledRules = [")
 	for i, r := range disabled {
 		if i > 0 {
 			b.WriteString(", ")
@@ -149,7 +149,7 @@ type finding struct {
 func parse(stdout []byte, inputs [][]byte) ([]Leak, error) {
 	var fs []finding
 	if err := json.Unmarshal(stdout, &fs); err != nil {
-		return nil, fmt.Errorf("betterleaks wrote output checks can't read: %v", err)
+		return nil, fmt.Errorf("betterleaks wrote output themis can't read: %v", err)
 	}
 	var out []Leak
 	for _, f := range fs {
@@ -289,7 +289,7 @@ func Preview(secret string) string {
 
 // AllowMarkers are the byte offsets of every gitleaks:allow and
 // betterleaks:allow comment in data, which betterleaks would honour on its
-// own and checks never does.
+// own and themis never does.
 func AllowMarkers(data []byte) []int {
 	var out []int
 	for _, m := range allowMarker.FindAllIndex(data, -1) {

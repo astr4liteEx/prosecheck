@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/astr4liteEx/checks"
+	"github.com/astr4liteEx/themis"
 )
 
 // Timeout is how long one backend call may run unless the caller says
@@ -26,12 +26,12 @@ import (
 const Timeout = 120 * time.Second
 
 // SetupCommand is what a user runs to fetch the pinned backends. A program
-// that embeds checks (rpt's plugins) may point it at its own setup.
-var SetupCommand = "checks setup"
+// that embeds themis (rpt's plugins) may point it at its own setup.
+var SetupCommand = "themis setup"
 
 // EnvDir names a folder of backends to use before any other, for tests and
 // sandboxes.
-const EnvDir = "CHECKS_BACKENDS"
+const EnvDir = "THEMIS_BACKENDS"
 
 // Backend is a backend found on this machine.
 type Backend struct {
@@ -79,7 +79,7 @@ func (e *Crashed) Error() string {
 
 // Find looks for the backend name pinned in the versions file.
 func Find(name string) (*Backend, error) {
-	pin, ok := checks.Pins().Backends[name]
+	pin, ok := themis.Pins().Backends[name]
 	if !ok {
 		return nil, fmt.Errorf("backend %s isn't pinned in the versions file", name)
 	}
@@ -87,8 +87,8 @@ func Find(name string) (*Backend, error) {
 }
 
 // Lookup looks for backend name at version, in order:
-// $CHECKS_BACKENDS/<name>, then the tool's backends folder
-// (<data>/checks/backends/<name>-<version>/<name>, where data is
+// $THEMIS_BACKENDS/<name>, then the tool's backends folder
+// (<data>/themis/backends/<name>-<version>/<name>, where data is
 // $XDG_DATA_HOME or ~/.local/share), then PATH.
 func Lookup(name, version string) (*Backend, error) {
 	b := &Backend{Name: name, Version: version}
@@ -178,7 +178,7 @@ type Result struct {
 // afterwards. A signal, a start failure or the timeout is an error; any
 // exit code is a Result.
 func (b *Backend) Run(ctx context.Context, opts Opts) (Result, error) {
-	tmp, err := os.MkdirTemp("", "checks-"+b.Name+"-")
+	tmp, err := os.MkdirTemp("", "themis-"+b.Name+"-")
 	if err != nil {
 		return Result{}, &Crashed{Name: b.Name, Err: err}
 	}

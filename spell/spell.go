@@ -20,8 +20,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -249,7 +249,7 @@ type harperLint struct {
 func parseHarper(stdout []byte, inputs int) ([]harperFile, error) {
 	var out []harperFile
 	if err := json.Unmarshal(stdout, &out); err != nil {
-		return nil, fmt.Errorf("harper-cli wrote output checks can't read: %v", err)
+		return nil, fmt.Errorf("harper-cli wrote output themis can't read: %v", err)
 	}
 	if len(out) != inputs {
 		return nil, fmt.Errorf("harper-cli answered for %d files, not %d", len(out), inputs)

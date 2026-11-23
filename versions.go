@@ -1,7 +1,7 @@
-// Package checks holds what every checks package shares from the repo
+// Package themis holds what every themis package shares from the repo
 // root: the pins in the versions file. The checks themselves are in lint,
-// spell, style and secrets; the command is cmd/checks.
-package checks
+// spell, style and secrets; the command is cmd/themis.
+package themis
 
 import (
 	_ "embed"
@@ -16,8 +16,8 @@ var versionsFile []byte
 
 // Versions is the versions file: every pinned version in the repo.
 type Versions struct {
-	// Checks is this tool's release.
-	Checks string `yaml:"checks"`
+	// Themis is this tool's release.
+	Themis string `yaml:"themis"`
 	// Backends are the wrapped tools, by executable name.
 	Backends map[string]Backend `yaml:"backends"`
 }
@@ -49,7 +49,7 @@ func Pins() Versions {
 }
 
 // Version is this tool's release, as the versions file pins it.
-func Version() string { return Pins().Checks }
+func Version() string { return Pins().Themis }
 
 // ParseVersions parses a versions file.
 func ParseVersions(b []byte) (Versions, error) {
@@ -57,8 +57,8 @@ func ParseVersions(b []byte) (Versions, error) {
 	if err := yaml.Unmarshal(b, &v); err != nil {
 		return v, fmt.Errorf("versions: %w", err)
 	}
-	if v.Checks == "" {
-		return v, fmt.Errorf("versions: checks is required")
+	if v.Themis == "" {
+		return v, fmt.Errorf("versions: themis is required")
 	}
 	for name, b := range v.Backends {
 		if b.Version == "" {

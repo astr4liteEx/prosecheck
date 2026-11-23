@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/doc"
 )
 
 func TestDisabledRules(t *testing.T) {
@@ -25,7 +25,7 @@ func TestRumdlConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `# Written by checks for one run.
+	want := `# Written by themis for one run.
 [global]
 disable = ["MD013", "MD014", "MD036", "MD040", "MD041", "MD043"]
 

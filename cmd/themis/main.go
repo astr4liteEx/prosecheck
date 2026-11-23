@@ -1,12 +1,12 @@
-// Command checks reviews writing before it goes out: Markdown lint,
+// Command themis reviews writing before it goes out: Markdown lint,
 // spelling and grammar, house style, and secrets, each by a pinned offline
 // backend. It reads plain text, Markdown, or rpt records, and writes
 // problem records (on a terminal, compiler-style problems, as rpt shows
 // them):
 //
-//	checks lint|spell|style|secrets|all [<file>...] [flags]
-//	checks setup
-//	checks version [--json]
+//	themis lint|spell|style|secrets|all [<file>...] [flags]
+//	themis setup
+//	themis version [--json]
 //
 // See README.md.
 package main
@@ -23,16 +23,16 @@ import (
 	"strings"
 	"time"
 
-	root "github.com/astr4liteEx/checks"
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/lint"
-	"github.com/astr4liteEx/checks/problems"
-	"github.com/astr4liteEx/checks/secrets"
-	"github.com/astr4liteEx/checks/spell"
-	"github.com/astr4liteEx/checks/style"
+	root "github.com/astr4liteEx/themis"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/lint"
+	"github.com/astr4liteEx/themis/problems"
+	"github.com/astr4liteEx/themis/secrets"
+	"github.com/astr4liteEx/themis/spell"
+	"github.com/astr4liteEx/themis/style"
 )
 
-const prog = "checks"
+const prog = "themis"
 
 // describe is a command's --describe answer (the chainable-tools form,
 // which rpt reads too).
@@ -55,18 +55,18 @@ type check struct {
 	evidence             bool // it reads text evidence (secrets)
 }
 
-// cmds are the checks, in the order checks all reports them.
+// cmds are the checks, in the order themis all reports them.
 var cmds = []check{
-	{name: "lint", summary: "Lint Markdown with rumdl", usage: "checks lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint, backend: lint.Backend, check: checkLint},
-	{name: "spell", summary: "Check spelling and grammar with Harper", usage: "checks spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runCheck, backend: spell.Backend, check: checkSpell},
-	{name: "style", summary: "Check wording and house style with Vale", usage: "checks style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runCheck, backend: style.Backend, check: checkStyle},
-	{name: "secrets", summary: "Find secrets with betterleaks", usage: "checks secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets, backend: secrets.Backend, check: checkSecrets, evidence: true},
+	{name: "lint", summary: "Lint Markdown with rumdl", usage: "themis lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint, backend: lint.Backend, check: checkLint},
+	{name: "spell", summary: "Check spelling and grammar with Harper", usage: "themis spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runCheck, backend: spell.Backend, check: checkSpell},
+	{name: "style", summary: "Check wording and house style with Vale", usage: "themis style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runCheck, backend: style.Backend, check: checkStyle},
+	{name: "secrets", summary: "Find secrets with betterleaks", usage: "themis secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets, backend: secrets.Backend, check: checkSecrets, evidence: true},
 }
 
 // allCmd runs every check at once. It isn't in cmds, which are what it runs.
 var allCmd = check{
 	name: "all", summary: "Run every check: lint, spell, style and secrets",
-	usage: "checks all [<file>...] [--only <check>,...] [--skip <check>,...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... [--style <name>]... [--no-evidence] " + commonUsage,
+	usage: "themis all [<file>...] [--only <check>,...] [--skip <check>,...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... [--style <name>]... [--no-evidence] " + commonUsage,
 	flags: allFlags, run: runAll, evidence: true,
 }
 
@@ -83,7 +83,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	switch args[0] {
 	case "--describe":
-		return printJSON(stdout, describe{Summary: "Check writing before it goes out: lint, spelling, style and secrets", Usage: "checks <check> [<file>...]", Version: root.Version()})
+		return printJSON(stdout, describe{Summary: "Check writing before it goes out: lint, spelling, style and secrets", Usage: "themis <check> [<file>...]", Version: root.Version()})
 	case "help", "--help", "-h":
 		usage(stdout)
 		return problems.ExitOK
@@ -129,7 +129,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintf(w, "checks %s: check writing before it goes out\n\nusage:\n", root.Version())
+	fmt.Fprintf(w, "themis %s: check writing before it goes out\n\nusage:\n", root.Version())
 	for _, c := range append(slices.Clone(cmds), allCmd, redactCmd) {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
 	}
@@ -164,9 +164,9 @@ func version(w io.Writer, args []string) int {
 		return printJSON(w, struct {
 			Version  string            `json:"version"`
 			Backends map[string]string `json:"backends"`
-		}{pins.Checks, bs})
+		}{pins.Themis, bs})
 	}
-	fmt.Fprintf(w, "checks %s\n", pins.Checks)
+	fmt.Fprintf(w, "themis %s\n", pins.Themis)
 	for _, n := range names {
 		fmt.Fprintf(w, "  %s %s\n", n, pins.Backends[n].Version)
 	}
@@ -189,7 +189,7 @@ func setup(ctx context.Context, client *http.Client, pins root.Versions, stdout,
 		pin := pins.Backends[name]
 		a, ok := pin.Assets[platform]
 		if !ok {
-			fmt.Fprintf(stderr, "%s: no %s %s build for %s; checks supports linux and darwin on amd64 and arm64\n", prog, name, pin.Version, platform)
+			fmt.Fprintf(stderr, "%s: no %s %s build for %s; themis supports linux and darwin on amd64 and arm64\n", prog, name, pin.Version, platform)
 			return problems.ExitFailed
 		}
 		path, fresh, err := backend.Install(ctx, client, name, pin.Version, a)

@@ -12,8 +12,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/doc"
-	"github.com/astr4liteEx/checks/problems"
+	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/themis/problems"
 )
 
 // input is everything a run reads.
@@ -74,10 +74,10 @@ func (r *runner) read(pass bool) (*input, int) {
 		d.AddCaptions(in.evidence)
 	}
 	r.src.add(in.docs...)
-	// A chain of plain files (checks lint a.md | checks spell) hands the
+	// A chain of plain files (themis lint a.md | themis spell) hands the
 	// next check only problem records: say so rather than pass silently.
 	if in.records && len(in.docs) == 0 && (len(in.evidence) == 0 || !r.check.evidence) {
-		r.out.Notice("nothing to check: the records hold no finding or page read with --lines (only rpt records chain; check plain files with checks all)")
+		r.out.Notice("nothing to check: the records hold no finding or page read with --lines (only rpt records chain; check plain files with themis all)")
 	}
 	return in, -1
 }
@@ -148,7 +148,7 @@ func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 }
 
 func (r *runner) badRecord(name string, rec sdk.Rec) {
-	r.out.Notice("%s:%d: a %s record checks can't read", name, rec.Line, rec.Kind)
+	r.out.Notice("%s:%d: a %s record themis can't read", name, rec.Line, rec.Kind)
 	r.failed++
 }
 

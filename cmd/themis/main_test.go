@@ -11,10 +11,10 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
-	"github.com/astr4liteEx/checks/internal/testenv"
-	"github.com/astr4liteEx/checks/secrets"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/themis/internal/testenv"
+	"github.com/astr4liteEx/themis/secrets"
 )
 
 // result is one run of the command.
@@ -24,8 +24,8 @@ type result struct {
 	problems       []sdk.Problem
 }
 
-// checks runs the command with stdin, in a fresh config folder.
-func checks(t *testing.T, stdin string, args ...string) result {
+// themis runs the command with stdin, in a fresh config folder.
+func themis(t *testing.T, stdin string, args ...string) result {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	return again(t, stdin, args...)
@@ -69,39 +69,39 @@ func write(t *testing.T, name, text string) string {
 
 func TestUsage(t *testing.T) {
 	for _, args := range [][]string{nil, {"bogus"}, {"lint", "--fix"}, {"spell", "--input", "pdf"}, {"spell", "--dialect", "fr", "-"}, {"setup", "x"}} {
-		if r := checks(t, "", args...); r.code != 2 {
+		if r := themis(t, "", args...); r.code != 2 {
 			t.Errorf("%v: exit %d, want 2: %s", args, r.code, r.stderr)
 		}
 	}
-	r := checks(t, "", "lint", "--describe")
+	r := themis(t, "", "lint", "--describe")
 	var d describe
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil || r.code != 0 || d.Summary == "" || d.Roles[0] != "checker" || strings.Count(r.stdout, "\n") != 1 {
 		t.Errorf("--describe: %q %v", r.stdout, err)
 	}
-	if r := checks(t, "", "version", "--json"); r.code != 0 || !strings.Contains(r.stdout, `"rumdl":"0.3.5"`) {
+	if r := themis(t, "", "version", "--json"); r.code != 0 || !strings.Contains(r.stdout, `"rumdl":"0.3.5"`) {
 		t.Errorf("version: %s", r.stdout)
 	}
 }
 
 func TestSpellText(t *testing.T) {
 	testenv.Backend(t, "harper-cli")
-	r := checks(t, "The client recieved a reset email at acme-web01.acme.local.\n", "spell")
+	r := themis(t, "The client recieved a reset email at acme-web01.acme.local.\n", "spell")
 	p := r.has("spell/SpellCheck")
-	if r.code != 0 || p == nil || p.Path != "-" || p.Line != 1 || p.Column != 12 || p.EndColumn != 19 || p.Command != "checks" {
+	if r.code != 0 || p == nil || p.Path != "-" || p.Line != 1 || p.Column != 12 || p.EndColumn != 19 || p.Command != "themis" {
 		t.Fatalf("exit %d, %+v\n%s", r.code, r.problems, r.stderr)
 	}
 	if len(r.problems) != 1 {
 		t.Errorf("hostname flagged: %+v", r.problems)
 	}
-	if !strings.Contains(r.stderr, "checks: -:1:12: warning: ") {
+	if !strings.Contains(r.stderr, "themis: -:1:12: warning: ") {
 		t.Errorf("stderr: %s", r.stderr)
 	}
 	// Markdown: code is skipped; --name labels stdin and says Markdown.
-	r = checks(t, "Fine text.\n\n```\nrecieved\n```\n", "spell", "--name", "notes.md")
+	r = themis(t, "Fine text.\n\n```\nrecieved\n```\n", "spell", "--name", "notes.md")
 	if len(r.problems) != 0 {
 		t.Errorf("code checked in Markdown: %+v", r.problems)
 	}
-	if r = checks(t, "Our recieved list.\n", "spell", "--word", "recieved"); len(r.problems) != 0 {
+	if r = themis(t, "Our recieved list.\n", "spell", "--word", "recieved"); len(r.problems) != 0 {
 		t.Errorf("--word: %+v", r.problems)
 	}
 }
@@ -113,7 +113,7 @@ func TestRecords(t *testing.T) {
 	file := write(t, "findings/F-001-x.md", "---\nid: F-001\ntitle: Weak pasword policy\nseverity: low\n---\n\n## Description\n\nThe portal accepts any pasword.\n")
 	finding := `{"kind":"finding","id":"F-001","title":"Weak pasword policy","severity":"low","targets":[],"path":"findings/F-001-x.md","rev":"r1","lines":{"file":"` + file + `","keys":{"title":{"line":3,"column":1}}}}`
 	scope := `{"kind":"scope","id":"S-1","host":"10.0.0.5","extra":"kept"}`
-	r := checks(t, finding+"\n"+scope+"\n", "spell")
+	r := themis(t, finding+"\n"+scope+"\n", "spell")
 	if !strings.HasPrefix(r.stdout, finding+"\n"+scope+"\n") {
 		t.Errorf("records not passed through first, byte for byte:\n%s", r.stdout)
 	}
@@ -129,12 +129,12 @@ func TestRecords(t *testing.T) {
 	}
 
 	// Without --lines there is no file: skipped, with a notice.
-	r = checks(t, `{"kind":"finding","id":"F-002","title":"x","severity":"low","targets":[]}`+"\n", "spell")
+	r = themis(t, `{"kind":"finding","id":"F-002","title":"x","severity":"low","targets":[]}`+"\n", "spell")
 	if r.code != 0 || !strings.Contains(r.stderr, "skipped F-002") {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
 	}
 	// A line that isn't a record: reported, dropped, exit 1.
-	r = checks(t, scope+"\nnot json\n", "spell", "--input", "records")
+	r = themis(t, scope+"\nnot json\n", "spell", "--input", "records")
 	if r.code != 1 || !strings.Contains(r.stderr, "-:2: not a record") || !strings.Contains(r.stdout, scope) {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
 	}
@@ -143,15 +143,15 @@ func TestRecords(t *testing.T) {
 func TestLint(t *testing.T) {
 	testenv.Backend(t, "rumdl")
 	md := write(t, "a.md", "# Title\n\nSome text.  \n\n\nMore <b>bold</b>.\n")
-	r := checks(t, "", "lint", md)
+	r := themis(t, "", "lint", md)
 	if r.code != 0 || r.has("lint/MD012") == nil || r.has("lint/MD033") == nil || r.problems[0].Path != md {
 		t.Errorf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
 	}
-	r = checks(t, "", "lint", "--disable", "MD033", "--strict", md)
+	r = themis(t, "", "lint", "--disable", "MD033", "--strict", md)
 	if r.code != 1 || r.has("lint/MD033") != nil {
 		t.Errorf("--disable, --strict: exit %d %+v", r.code, r.problems)
 	}
-	r = checks(t, "", "lint", "--diff", md)
+	r = themis(t, "", "lint", "--diff", md)
 	if r.code != 0 || !strings.Contains(r.stdout, "--- a/"+md+"\n+++ b/"+md+"\n@@") {
 		t.Errorf("--diff: %s", r.stdout)
 	}
@@ -160,21 +160,21 @@ func TestLint(t *testing.T) {
 	}
 	// An option rumdl doesn't have is a setting error.
 	cfg := write(t, "c.yaml", "lint:\n  options:\n    MD007: {indnet: 4}\n")
-	if r = checks(t, "", "lint", "--config", cfg, md); r.code != 3 || !strings.Contains(r.stderr, "settings: lint.options.MD007.indnet") {
+	if r = themis(t, "", "lint", "--config", cfg, md); r.code != 3 || !strings.Contains(r.stderr, "settings: lint.options.MD007.indnet") {
 		t.Errorf("bad option: exit %d %s", r.code, r.stderr)
 	}
 }
 
 func TestStyleText(t *testing.T) {
 	testenv.Backend(t, "vale")
-	r := checks(t, "During the pen test, click here for details.\n", "style", "--input", "text")
+	r := themis(t, "During the pen test, click here for details.\n", "style", "--input", "text")
 	if r.code != 0 || r.has("style/rpt.Terms") == nil {
 		t.Errorf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
 	}
-	if r = checks(t, "x\n", "style", "--disable", "rpt.Nope"); r.code != 3 || !strings.Contains(r.stderr, "settings: style.disable: not a rule of the styles in use: rpt.Nope") {
+	if r = themis(t, "x\n", "style", "--disable", "rpt.Nope"); r.code != 3 || !strings.Contains(r.stderr, "settings: style.disable: not a rule of the styles in use: rpt.Nope") {
 		t.Errorf("unknown rule: exit %d %s", r.code, r.stderr)
 	}
-	if r = checks(t, "x\n", "style", "--style", "Acme"); r.code != 3 || !strings.Contains(r.stderr, "no style Acme") {
+	if r = themis(t, "x\n", "style", "--style", "Acme"); r.code != 3 || !strings.Contains(r.stderr, "no style Acme") {
 		t.Errorf("missing style: exit %d %s", r.code, r.stderr)
 	}
 }
@@ -183,7 +183,7 @@ func TestSecrets(t *testing.T) {
 	testenv.Backend(t, "betterleaks")
 	const key = "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs"
 	text := "The log held api_key = \"" + key + "\".\nAnother line <!-- gitleaks:allow -->\n"
-	r := checks(t, text, "secrets")
+	r := themis(t, text, "secrets")
 	p := r.has("secrets/generic-api-key")
 	if r.code != 1 || p == nil || p.Level != sdk.Error || p.Line != 1 || r.has("secrets/inlineAllow") == nil {
 		t.Fatalf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
@@ -200,7 +200,7 @@ func TestSecrets(t *testing.T) {
 	if r = again(t, text, "secrets"); r.code != 0 || len(r.problems) != 0 || !strings.Contains(r.stderr, "1 secret allowed") {
 		t.Errorf("allowed: exit %d %+v %s", r.code, r.problems, r.stderr)
 	}
-	if r = checks(t, text, "secrets", "--disable", "generic-api-kee"); r.code != 3 || !strings.Contains(r.stderr, "settings: secrets.disable: no secret rule generic-api-kee") {
+	if r = themis(t, text, "secrets", "--disable", "generic-api-kee"); r.code != 3 || !strings.Contains(r.stderr, "settings: secrets.disable: no secret rule generic-api-kee") {
 		t.Errorf("unknown rule: exit %d %s", r.code, r.stderr)
 	}
 }
@@ -215,31 +215,31 @@ func TestSecretsEvidence(t *testing.T) {
 {"kind":"evidence","finding":"F-001","ref":"evidence/cap.txt","path":"findings/evidence/cap.txt","file":"` + capture + `","exists":true,"media_type":"text/plain"}
 {"kind":"evidence","finding":"F-001","ref":"evidence/shot.png","path":"findings/evidence/shot.png","file":"` + img + `","exists":true,"media_type":"image/png","image":true}
 `
-	r := checks(t, recs, "secrets")
+	r := themis(t, recs, "secrets")
 	p := r.has("secrets/ntlm-hash")
 	if r.code != 1 || p == nil || p.Path != "findings/evidence/cap.txt" || !strings.Contains(r.stderr, "1 image not scanned") {
 		t.Errorf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
 	}
-	if r = checks(t, recs, "secrets", "--no-evidence"); r.has("secrets/ntlm-hash") != nil {
+	if r = themis(t, recs, "secrets", "--no-evidence"); r.has("secrets/ntlm-hash") != nil {
 		t.Errorf("--no-evidence scanned evidence")
 	}
 }
 
 func TestBadConfig(t *testing.T) {
 	cfg := write(t, "c.yaml", "spel:\n  words: [x]\n")
-	if r := checks(t, "x\n", "spell", "--config", cfg); r.code != 3 || !strings.Contains(r.stderr, "field spel not found") {
+	if r := themis(t, "x\n", "spell", "--config", cfg); r.code != 3 || !strings.Contains(r.stderr, "field spel not found") {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
 	}
 }
 
-// checks all runs every check on one read of the input, in the checks'
+// themis all runs every check on one read of the input, in the checks'
 // order, rules named with their check.
 func TestAll(t *testing.T) {
 	for _, b := range []string{"rumdl", "harper-cli", "vale", "betterleaks"} {
 		testenv.Backend(t, b)
 	}
 	md := write(t, "notes.md", "# Findings Summary\n\nDuring the pen test we recieved a key: api_key = \"q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs\".\nClick [here](https://wiki.example) for more.\n")
-	r := checks(t, "", "all", md)
+	r := themis(t, "", "all", md)
 	for _, rule := range []string{"lint/MD059", "spell/SpellCheck", "style/rpt.Terms", "style/rpt.Headings", "secrets/generic-api-key"} {
 		if r.has(rule) == nil {
 			t.Errorf("no %s: %+v\n%s", rule, r.problems, r.stderr)
@@ -263,24 +263,24 @@ func TestAll(t *testing.T) {
 		t.Errorf("order %v", order)
 	}
 
-	r = checks(t, "", "all", "--only", "spell,style", "--skip", "style", "--disable", "spell/SpellCheck", md)
+	r = themis(t, "", "all", "--only", "spell,style", "--skip", "style", "--disable", "spell/SpellCheck", md)
 	for _, p := range r.problems {
 		if !strings.HasPrefix(p.Rule, "spell/") || p.Rule == "spell/SpellCheck" {
 			t.Errorf("--only/--skip/--disable let through %s", p.Rule)
 		}
 	}
 	for _, args := range [][]string{{"all", "--disable", "SpellCheck", md}, {"all", "--only", "grammar", md}, {"all", "--diff", md}} {
-		if r := checks(t, "", args...); r.code != 2 {
+		if r := themis(t, "", args...); r.code != 2 {
 			t.Errorf("%v: exit %d, want 2: %s", args, r.code, r.stderr)
 		}
 	}
 	// Records chain through all as through one check.
 	rec := `{"kind":"scope","id":"S-1","host":"10.0.0.5"}`
-	if r := checks(t, rec+"\n", "all"); !strings.HasPrefix(r.stdout, rec+"\n") {
+	if r := themis(t, rec+"\n", "all"); !strings.HasPrefix(r.stdout, rec+"\n") {
 		t.Errorf("records not passed through: %s", r.stdout)
 	}
 	var d describe
-	if r := checks(t, "", "all", "--describe"); json.Unmarshal([]byte(r.stdout), &d) != nil || d.Roles != nil {
+	if r := themis(t, "", "all", "--describe"); json.Unmarshal([]byte(r.stdout), &d) != nil || d.Roles != nil {
 		t.Errorf("all --describe: %s", r.stdout)
 	}
 }
@@ -294,8 +294,8 @@ func TestAllOneCheckFails(t *testing.T) {
 	t.Setenv(backend.EnvDir, dir)
 	t.Setenv("PATH", "")
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	r := checks(t, "Teh client recieved it.\n", "all")
-	if r.code != 3 || r.has("spell/SpellCheck") == nil || !strings.Contains(r.stderr, "checks: lint: couldn't check: rumdl not found") {
+	r := themis(t, "Teh client recieved it.\n", "all")
+	if r.code != 3 || r.has("spell/SpellCheck") == nil || !strings.Contains(r.stderr, "themis: lint: couldn't check: rumdl not found") {
 		t.Errorf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
 	}
 }
@@ -304,8 +304,8 @@ func TestAllOneCheckFails(t *testing.T) {
 // check, and it says so.
 func TestNothingToCheck(t *testing.T) {
 	testenv.Backend(t, "harper-cli")
-	p := `{"kind":"problem","path":"a.md","line":1,"rule":"lint/MD001","level":"warning","message":"x","command":"checks"}`
-	r := checks(t, p+"\n", "spell")
+	p := `{"kind":"problem","path":"a.md","line":1,"rule":"lint/MD001","level":"warning","message":"x","command":"themis"}`
+	r := themis(t, p+"\n", "spell")
 	if r.code != 0 || !strings.Contains(r.stderr, "nothing to check") || !strings.HasPrefix(r.stdout, p+"\n") {
 		t.Errorf("exit %d: %s", r.code, r.stderr)
 	}
@@ -340,7 +340,7 @@ func TestSourcesMask(t *testing.T) {
 func TestSpellNoEcho(t *testing.T) {
 	testenv.Backend(t, "harper-cli")
 	const key = "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs"
-	r := checks(t, "The key was "+key+" and we recieved it.\n", "spell")
+	r := themis(t, "The key was "+key+" and we recieved it.\n", "spell")
 	if strings.Contains(r.stdout+r.stderr, key) || r.has("spell/SpellCheck") == nil {
 		t.Errorf("%s\n%s", r.stdout, r.stderr)
 	}
@@ -350,21 +350,21 @@ func TestRedact(t *testing.T) {
 	testenv.Backend(t, "betterleaks")
 	const key = "q7Rz2Xv9Lm4Tk8Wb3Np6Hd1Yc5Fj0Gs"
 	in := "Acme's host web01.acme.local (10.0.0.5) logged api_key = \"" + key + "\".\n"
-	r := checks(t, in, "redact", "--term", "acme", "--host", "acme.local", "--host", "10.0.0.5")
+	r := themis(t, in, "redact", "--term", "acme", "--host", "acme.local", "--host", "10.0.0.5")
 	want := "[CLIENT]'s host web01.host-1 (ip-1) logged api_key = \"[REDACTED:generic-api-key]\".\n"
 	if r.code != 0 || r.stdout != want || !strings.Contains(r.stderr, "masked 1 secret, 1 term, 2 hosts") {
 		t.Errorf("exit %d\n%q\n%s", r.code, r.stdout, r.stderr)
 	}
-	r = checks(t, in, "redact", "--dry-run")
+	r = themis(t, in, "redact", "--dry-run")
 	p := r.has("redact/generic-api-key")
 	if r.code != 0 || p == nil || p.Column != 59 || strings.Contains(r.stdout+r.stderr, key) || strings.Contains(r.stdout, "web01") {
 		t.Errorf("--dry-run: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
 	cfg := write(t, "c.yaml", "redact:\n  terms: [acme, {term: web01, label: SERVER}]\n")
-	if r = checks(t, in, "redact", "--config", cfg); !strings.HasPrefix(r.stdout, "[CLIENT]'s host SERVER.[CLIENT].local") {
+	if r = themis(t, in, "redact", "--config", cfg); !strings.HasPrefix(r.stdout, "[CLIENT]'s host SERVER.[CLIENT].local") {
 		t.Errorf("config terms: %q %s", r.stdout, r.stderr)
 	}
-	if r = checks(t, in, "redact", "--disable", "x"); r.code != 2 {
+	if r = themis(t, in, "redact", "--disable", "x"); r.code != 2 {
 		t.Errorf("--disable accepted: %d", r.code)
 	}
 }

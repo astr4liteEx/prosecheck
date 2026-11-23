@@ -1,8 +1,8 @@
-# Every pinned version in checks, and nowhere else.
-# checks: this tool's release; --describe and `checks version` report it.
+# Every pinned version in themis, and nowhere else.
+# themis: this tool's release; --describe and `themis version` report it.
 # backends: each wrapped tool, with a download and sha256 per OS and arch
-# (linux or darwin, amd64 or arm64), for `checks setup`.
-checks: v0.1.0
+# (linux or darwin, amd64 or arm64), for `themis setup`.
+themis: v0.1.0
 backends:
   # secrets (and redact). v1 until v2 is stable.
   betterleaks:

@@ -15,9 +15,9 @@ import (
 	"github.com/astr4liteEx/rpt/sdk"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
-	"github.com/astr4liteEx/checks/problems"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/themis/problems"
 )
 
 // flagSpec is one flag a check takes: --name, with a value when value is
@@ -52,10 +52,10 @@ type runner struct {
 	out    *problems.Out
 	cfg    config
 	failed int // set by a reading error, malformed lines and the like: exit 1 at the end
-	// notice writes a line for people: out.Notice, or in checks all a
+	// notice writes a line for people: out.Notice, or in themis all a
 	// buffer per check, printed in order once they're done.
 	notice func(format string, args ...any)
-	// scoped is set for one check of checks all: rule flags name rules
+	// scoped is set for one check of themis all: rule flags name rules
 	// with the check (spell/SpellCheck), and only this check's apply.
 	scoped bool
 	src    *sources
@@ -196,7 +196,7 @@ func newRunner(c check, args []string, stdin io.Reader, stdout, stderr io.Writer
 }
 
 // rules is a rule flag's values (--disable, --enable) for this check. In
-// checks all they name the check (spell/SpellCheck), and the prefix is
+// themis all they name the check (spell/SpellCheck), and the prefix is
 // dropped.
 func (r *runner) rules(flag string) []string {
 	if !r.scoped {
@@ -339,14 +339,14 @@ type allow struct {
 	Note   string `yaml:"note"`
 }
 
-// configDir is $XDG_CONFIG_HOME/checks, else ~/.config/checks.
+// configDir is $XDG_CONFIG_HOME/themis, else ~/.config/themis.
 func configDir() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".config")
 	}
-	return filepath.Join(dir, "checks")
+	return filepath.Join(dir, "themis")
 }
 
 // loadConfig reads the user's config.yaml, then extra (--config) over it:

@@ -21,8 +21,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -81,7 +81,7 @@ func Disabled(o Options) []string {
 // table per rule in Options. A value TOML can't hold is a *doc.Bad.
 func Config(o Options) (string, error) {
 	var b strings.Builder
-	b.WriteString("# Written by checks for one run.\n[global]\ndisable = ")
+	b.WriteString("# Written by themis for one run.\n[global]\ndisable = ")
 	writeValue(&b, toAny(Disabled(o)))
 	b.WriteString("\n")
 	for _, rule := range slices.Sorted(mapKeys(o.Options)) {
@@ -170,7 +170,7 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	for _, h := range hits {
 		i := index(h.File, docs)
 		if i < 0 {
-			return nil, fmt.Errorf("rumdl reported %s, which checks didn't give it", h.File)
+			return nil, fmt.Errorf("rumdl reported %s, which themis didn't give it", h.File)
 		}
 		d := docs[i]
 		p := sdk.Problem{Path: d.Path, Line: h.Line, Rule: RuleID(h.Rule), Level: sdk.Warning, Message: h.Message, Rev: d.Rev}
@@ -212,7 +212,7 @@ func Diff(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) (
 	for p, lines := range diffBlocks(res.Stdout) {
 		i := index(p, docs)
 		if i < 0 {
-			return nil, fmt.Errorf("rumdl proposed a fix to %s, which checks didn't give it", p)
+			return nil, fmt.Errorf("rumdl proposed a fix to %s, which themis didn't give it", p)
 		}
 		out = append(out, FileDiff{Path: docs[i].Path, Lines: lines})
 	}
@@ -345,7 +345,7 @@ func parseHits(stdout []byte) ([]hit, error) {
 		}
 		var h hit
 		if err := json.Unmarshal(line, &h); err != nil {
-			return nil, fmt.Errorf("rumdl wrote a line checks can't read: %.80s", line)
+			return nil, fmt.Errorf("rumdl wrote a line themis can't read: %.80s", line)
 		}
 		out = append(out, h)
 	}

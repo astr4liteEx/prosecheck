@@ -26,13 +26,13 @@ func fake(t *testing.T, dir, name, script string) string {
 func TestLookupOrder(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
-	t.Setenv("CHECKS_BACKENDS", filepath.Join(root, "env"))
+	t.Setenv("THEMIS_BACKENDS", filepath.Join(root, "env"))
 	t.Setenv("PATH", filepath.Join(root, "path"))
 
 	if _, err := Lookup("tool", "1.2.3"); !errors.As(err, new(*Missing)) {
 		t.Fatalf("nothing installed: %v, want Missing", err)
 	}
-	if err := (&Missing{Name: "tool"}).Error(); err != "tool not found; run checks setup" {
+	if err := (&Missing{Name: "tool"}).Error(); err != "tool not found; run themis setup" {
 		t.Errorf("Missing text: %s", err)
 	}
 
@@ -41,7 +41,7 @@ func TestLookupOrder(t *testing.T) {
 	if b.Path != onPath || b.Pinned {
 		t.Errorf("PATH: %+v", b)
 	}
-	private := fake(t, filepath.Join(root, "data", "checks", "backends", "tool-1.2.3"), "tool", "")
+	private := fake(t, filepath.Join(root, "data", "themis", "backends", "tool-1.2.3"), "tool", "")
 	if b, _ = Lookup("tool", "1.2.3"); b.Path != private || !b.Pinned {
 		t.Errorf("private folder: %+v", b)
 	}
@@ -50,7 +50,7 @@ func TestLookupOrder(t *testing.T) {
 	}
 	env := fake(t, filepath.Join(root, "env"), "tool", "")
 	if b, _ = Lookup("tool", "1.2.3"); b.Path != env {
-		t.Errorf("CHECKS_BACKENDS: %+v", b)
+		t.Errorf("THEMIS_BACKENDS: %+v", b)
 	}
 }
 

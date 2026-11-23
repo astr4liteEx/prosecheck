@@ -2,7 +2,7 @@
 // records (rpt's kind, which any tool may emit) on stdout unless it is a
 // terminal; on stderr, one line each, or on a terminal the problems
 // compiler-style with their source lines; and the exit code that follows
-// from them. checks and the rpt plugins built on it share it; each names
+// from them. themis and the rpt plugins built on it share it; each names
 // itself in the stderr prefix.
 package problems
 
@@ -16,10 +16,10 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/doc"
 )
 
-// The exit codes a check uses (rpt's protocol, which checks follows).
+// The exit codes a check uses (rpt's protocol, which themis follows).
 const (
 	ExitOK       = 0 // no errors (warnings alone don't fail, unless strict)
 	ExitProblems = 1 // an error-level problem, or a warning under --strict
@@ -48,7 +48,7 @@ type Out struct {
 	err    error
 }
 
-// New starts the output of program prog (its stderr prefix: "checks",
+// New starts the output of program prog (its stderr prefix: "themis",
 // "rpt-lint"), whose problems carry command (their command member).
 func New(prog, command string, stdout, stderr io.Writer) *Out {
 	return &Out{prog: prog, command: command, stdout: stdout, stderr: stderr, records: !IsTerminal(stdout), diag: IsTerminal(stderr)}

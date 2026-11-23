@@ -16,7 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/astr4liteEx/checks"
+	"github.com/astr4liteEx/themis"
 )
 
 // MaxDownload caps a backend download; the largest pinned one is far
@@ -24,15 +24,15 @@ import (
 const MaxDownload = 256 << 20
 
 // PrivatePath is where Install puts backend name at version, and the second
-// place Lookup looks: <data>/checks/backends/<name>-<version>/<name>.
+// place Lookup looks: <data>/themis/backends/<name>-<version>/<name>.
 func PrivatePath(name, version string) string {
-	return filepath.Join(DataDir(), "checks", "backends", name+"-"+version, name)
+	return filepath.Join(DataDir(), "themis", "backends", name+"-"+version, name)
 }
 
 // Install downloads a's archive, checks its sha256, and puts the executable
 // at a.Path inside it at PrivatePath. It does nothing when one is already
 // there, and says whether it installed.
-func Install(ctx context.Context, client *http.Client, name, version string, a checks.Asset) (string, bool, error) {
+func Install(ctx context.Context, client *http.Client, name, version string, a themis.Asset) (string, bool, error) {
 	if DataDir() == "" {
 		return "", false, fmt.Errorf("no data folder: set XDG_DATA_HOME or HOME")
 	}
@@ -82,7 +82,7 @@ func download(ctx context.Context, client *http.Client, url string) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "checks/"+checks.Version())
+	req.Header.Set("User-Agent", "themis/"+themis.Version())
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err

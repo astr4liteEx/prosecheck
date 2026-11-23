@@ -19,8 +19,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/secrets"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/secrets"
 )
 
 // Kinds of change.

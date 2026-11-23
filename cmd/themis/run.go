@@ -12,13 +12,13 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
-	"github.com/astr4liteEx/checks/lint"
-	"github.com/astr4liteEx/checks/problems"
-	"github.com/astr4liteEx/checks/secrets"
-	"github.com/astr4liteEx/checks/spell"
-	"github.com/astr4liteEx/checks/style"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/themis/lint"
+	"github.com/astr4liteEx/themis/problems"
+	"github.com/astr4liteEx/themis/secrets"
+	"github.com/astr4liteEx/themis/spell"
+	"github.com/astr4liteEx/themis/style"
 )
 
 var (
@@ -200,7 +200,7 @@ func scanSecrets(ctx context.Context, r *runner, b *backend.Backend, in *input) 
 			})
 		}
 		if ev.Images > 0 {
-			r.notice("%s not scanned (checks reads text, not images)", plural(ev.Images, "image"))
+			r.notice("%s not scanned (themis reads text, not images)", plural(ev.Images, "image"))
 		}
 	}
 
@@ -283,7 +283,7 @@ func checkSecrets(ctx context.Context, r *runner, b *backend.Backend, in *input)
 			line, col := secrets.LineCol(d.Text, at)
 			found = append(found, sdk.Problem{
 				Path: d.Path, Line: line, Column: col, Rule: "inlineAllow", Level: sdk.Warning, Rev: d.Rev,
-				Message: "an allow comment has no effect; accept a value with secrets.allow (checks secrets --hash prints its hash)",
+				Message: "an allow comment has no effect; accept a value with secrets.allow (themis secrets --hash prints its hash)",
 			})
 		}
 	}

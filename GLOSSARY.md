@@ -1,11 +1,11 @@
-# checks
+# themis
 
-checks reviews writing before it goes out, with one pinned offline tool per kind of check, and reports what it finds as problem records for other tools to chain on.
+themis reviews writing before it goes out, with one pinned offline tool per kind of check, and reports what it finds as problem records for other tools to chain on.
 
 ## Checking
 
 **Check**:
-One kind of review checks runs: `lint`, `spell`, `style` or `secrets`. Each is a subcommand and a package.
+One kind of review themis runs: `lint`, `spell`, `style` or `secrets`. Each is a subcommand and a package.
 _Avoid_: linter, scanner, plugin (that is rpt's)
 
 **Backend**:
@@ -21,7 +21,7 @@ Prose that belongs to a document but sits outside its body, which a Markdown che
 _Avoid_: extra, fragment
 
 **Problem**:
-One thing a check found, at a place in a document, under a rule. It is rpt's `problem` record kind, which checks emits but doesn't own.
+One thing a check found, at a place in a document, under a rule. It is rpt's `problem` record kind, which themis emits but doesn't own.
 _Avoid_: issue, finding (that is rpt's), alert, lint
 
 **Rule**:

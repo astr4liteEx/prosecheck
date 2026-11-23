@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 echo "== fetching backends"
 export XDG_DATA_HOME="$PWD/.cache/data"
-go run ./cmd/checks setup
+go run ./cmd/themis setup
 
 echo "== gofmt"
 unformatted=$(gofmt -l .)

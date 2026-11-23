@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/checks"
+	"github.com/astr4liteEx/themis"
 )
 
 func tarball(t *testing.T, files map[string]string) []byte {
@@ -37,7 +37,7 @@ func sum(b []byte) string {
 
 func TestInstall(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("CHECKS_BACKENDS", "")
+	t.Setenv("THEMIS_BACKENDS", "")
 	t.Setenv("PATH", t.TempDir())
 	archive := tarball(t, map[string]string{"LICENSE": "MIT", "./tool": "#!/bin/sh\necho tool 1.2.3\n"})
 	hits := 0
@@ -46,7 +46,7 @@ func TestInstall(t *testing.T) {
 		w.Write(archive)
 	}))
 	defer srv.Close()
-	a := checks.Asset{URL: srv.URL + "/tool-1.2.3.tar.gz", SHA256: sum(archive), Path: "tool"}
+	a := themis.Asset{URL: srv.URL + "/tool-1.2.3.tar.gz", SHA256: sum(archive), Path: "tool"}
 
 	p, fresh, err := Install(context.Background(), srv.Client(), "tool", "1.2.3", a)
 	if err != nil || !fresh || p != PrivatePath("tool", "1.2.3") {
@@ -69,7 +69,7 @@ func TestInstallRefusesBadChecksum(t *testing.T) {
 	archive := tarball(t, map[string]string{"tool": "x"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(archive) }))
 	defer srv.Close()
-	a := checks.Asset{URL: srv.URL + "/t.tar.gz", SHA256: strings.Repeat("0", 64), Path: "tool"}
+	a := themis.Asset{URL: srv.URL + "/t.tar.gz", SHA256: strings.Repeat("0", 64), Path: "tool"}
 	if _, _, err := Install(context.Background(), srv.Client(), "tool", "1", a); err == nil || !strings.Contains(err.Error(), "nothing installed") {
 		t.Errorf("err = %v", err)
 	}
@@ -83,7 +83,7 @@ func TestInstallMissingMember(t *testing.T) {
 	archive := tarball(t, map[string]string{"../tool": "x", "other": "y"})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(archive) }))
 	defer srv.Close()
-	a := checks.Asset{URL: srv.URL + "/t.tar.gz", SHA256: sum(archive), Path: "tool"}
+	a := themis.Asset{URL: srv.URL + "/t.tar.gz", SHA256: sum(archive), Path: "tool"}
 	if _, _, err := Install(context.Background(), srv.Client(), "tool", "1", a); err == nil || !strings.Contains(err.Error(), "holds no file tool") {
 		t.Errorf("err = %v", err)
 	}
@@ -93,7 +93,7 @@ func TestInstallHTTPError(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	srv := httptest.NewServer(http.NotFoundHandler())
 	defer srv.Close()
-	a := checks.Asset{URL: srv.URL + "/t.tar.gz", SHA256: strings.Repeat("0", 64), Path: "tool"}
+	a := themis.Asset{URL: srv.URL + "/t.tar.gz", SHA256: strings.Repeat("0", 64), Path: "tool"}
 	if _, _, err := Install(context.Background(), srv.Client(), "tool", "1", a); err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("err = %v", err)
 	}

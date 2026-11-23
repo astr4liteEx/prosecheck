@@ -20,8 +20,8 @@ import (
 
 	"github.com/astr4liteEx/rpt/sdk"
 
-	"github.com/astr4liteEx/checks/backend"
-	"github.com/astr4liteEx/checks/doc"
+	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/themis/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -141,7 +141,7 @@ func INI(o Options) string {
 		minLevel = "suggestion"
 	}
 	var b strings.Builder
-	b.WriteString("# Written by checks for one run.\n")
+	b.WriteString("# Written by themis for one run.\n")
 	b.WriteString("StylesPath = styles\n")
 	fmt.Fprintf(&b, "MinAlertLevel = %s\n", minLevel)
 	b.WriteString("IgnoredScopes = ~text.frontmatter.title, code, tt\n\n")
@@ -213,7 +213,7 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	}
 	if len(docs) == 0 {
 		// Still check the settings, so a typo in a rule name shows.
-		dir, err := os.MkdirTemp("", "checks-style-")
+		dir, err := os.MkdirTemp("", "themis-style-")
 		if err != nil {
 			return nil, err
 		}
@@ -244,7 +244,7 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	for _, path := range slices.Sorted(mapKeys(alerts)) {
 		i := doc.Index(path, len(docs))
 		if i < 0 {
-			return nil, fmt.Errorf("vale reported %s, which checks didn't stage", path)
+			return nil, fmt.Errorf("vale reported %s, which themis didn't stage", path)
 		}
 		d := docs[i]
 		for _, a := range alerts[path] {
@@ -303,7 +303,7 @@ type alert struct {
 func parseVale(stdout []byte) (map[string][]alert, error) {
 	out := map[string][]alert{}
 	if err := json.Unmarshal(stdout, &out); err != nil {
-		return nil, fmt.Errorf("vale wrote output checks can't read: %v", err)
+		return nil, fmt.Errorf("vale wrote output themis can't read: %v", err)
 	}
 	return out, nil
 }

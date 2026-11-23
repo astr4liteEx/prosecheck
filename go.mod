@@ -1,4 +1,4 @@
-module github.com/astr4liteEx/checks
+module github.com/astr4liteEx/themis
 
 go 1.27.0
 
