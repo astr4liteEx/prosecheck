@@ -7,7 +7,7 @@
 [![CI](https://github.com/astr4liteEx/themis/actions/workflows/ci.yml/badge.svg)](https://github.com/astr4liteEx/themis/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/astr4liteEx/themis.svg)](https://pkg.go.dev/github.com/astr4liteEx/themis)
 ![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)
-![Linux | macOS](https://img.shields.io/badge/platform-linux%20%7C%20macos-lightgrey)
+![Linux](https://img.shields.io/badge/platform-linux-lightgrey)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 [Overview](#overview) • [Checks](#checks) • [Install](#install) • [Usage](#usage) • [Input](#input) • [Output](#output) • [Settings](#settings) • [Use it from Go](#use-it-from-go)
@@ -45,7 +45,7 @@ themis redact < capture.log > shareable.log
 
 ## Install
 
-**From a release:** download `themis_<version>_<os>_<arch>.tar.gz` (`linux` or `darwin`, `amd64` or `arm64`) from the [releases page](https://github.com/astr4liteEx/themis/releases), check it against `SHA256SUMS`, and put `themis` on your `PATH`.
+**From a release:** download `themis_<version>_linux_<arch>.tar.gz` (`amd64` or `arm64`) from the [releases page](https://github.com/astr4liteEx/themis/releases), check it against `SHA256SUMS`, and put `themis` on your `PATH`.
 
 **From source** (Go 1.27):
 
@@ -62,7 +62,7 @@ themis setup
 `themis setup` downloads each backend for your OS and arch, checks its sha256 against the [`versions`](versions) file, and installs it in `~/.local/share/themis/backends/<name>-<version>/`. themis looks for a backend in `$THEMIS_BACKENDS`, then that folder, then `PATH`; one from `PATH` whose version differs from the pin gives a warning.
 
 > [!IMPORTANT]
-> themis is developed and tested on Linux. The macOS builds are provided but not tested. Windows isn't supported.
+> themis is developed, tested and packaged for Linux.
 
 ## Usage
 
@@ -180,7 +180,12 @@ The checks are packages (`lint`, `spell`, `style`, `secrets`) taking `[]*doc.Doc
 
 ```sh
 scripts/check.sh               # what CI runs: fetches the backends into .cache/data, then gofmt, vet and the tests
-scripts/release.sh --snapshot  # builds the release archives into dist/
+scripts/release.sh --snapshot  # builds Linux archives into dist/
+scripts/install.sh --bin-dir ~/bin
 ```
+
+The release and install scripts use a sibling `chainkit` checkout, or the
+directory named by `CHAINKIT_DIR`. The install script builds from this tree;
+the archive's `bash install.sh --bin-dir DIR` installs its prebuilt binary.
 
 The tests fail rather than skip without a backend under `CI=true`. A change to what a check finds shows in [rpt-plugins](https://github.com/astr4liteEx/rpt-plugins)' golden files too.
