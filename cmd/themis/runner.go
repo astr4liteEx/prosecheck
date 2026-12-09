@@ -149,42 +149,8 @@ func (s *sources) onSecret(p sdk.Problem) bool {
 	return false
 }
 
-func newRunner(c check, args []string, stdin io.Reader, stdout, stderr io.Writer) (*runner, error) {
-	r := &runner{check: c, flags: map[string][]string{}, stdin: stdin, stdout: stdout, stderr: stderr}
-	common := commonFlags
-	if c.name == redactCmd.name {
-		common = []flagSpec{{"name", true}, {"config", true}}
-	}
-	specs := append(slices.Clone(common), c.flags...)
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "-" || !strings.HasPrefix(a, "-") {
-			r.files = append(r.files, a)
-			continue
-		}
-		if a == "--" {
-			r.files = append(r.files, args[i+1:]...)
-			break
-		}
-		name, val, hasVal := strings.Cut(strings.TrimPrefix(a, "--"), "=")
-		j := slices.IndexFunc(specs, func(f flagSpec) bool { return f.name == name })
-		if j < 0 || !strings.HasPrefix(a, "--") {
-			return nil, fmt.Errorf("unknown flag %s", a)
-		}
-		switch {
-		case !specs[j].value && hasVal:
-			return nil, fmt.Errorf("--%s takes no value", name)
-		case !specs[j].value:
-			val = ""
-		case !hasVal:
-			if i+1 >= len(args) {
-				return nil, fmt.Errorf("--%s needs a value", name)
-			}
-			i++
-			val = args[i]
-		}
-		r.flags[name] = append(r.flags[name], val)
-	}
+func newRunner(c check, files []string, flags map[string][]string, stdin io.Reader, stdout, stderr io.Writer) (*runner, error) {
+	r := &runner{check: c, files: slices.Clone(files), flags: flags, stdin: stdin, stdout: stdout, stderr: stderr}
 	if in := r.get("input"); in != "" && !slices.Contains([]string{inAuto, inText, inMarkdown, inRecords}, in) {
 		return nil, fmt.Errorf("--input %s: use auto, text, markdown or records", in)
 	}

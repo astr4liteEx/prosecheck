@@ -140,6 +140,10 @@ func (o *Out) Flush() int {
 // check passes its input records through only then, as rpt does.
 func (o *Out) Records() bool { return o.records }
 
+// JSON makes records go to stdout even when it is a terminal, as --json
+// asks.
+func (o *Out) JSON() { o.records = true }
+
 // Compare orders problems by path, line, column and rule.
 func Compare(a, b sdk.Problem) int {
 	return cmp.Or(

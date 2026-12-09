@@ -23,6 +23,7 @@ var redactFlags = []flagSpec{{"term", true}, {"terms", true}, {"host", true}, {"
 var redactCmd = check{
 	name:    "redact",
 	summary: "Mask secrets, and client terms and hosts, in a text",
+	use:     "redact [<file>]",
 	usage:   "themis redact [<file>] [--term <t>]... [--terms <file>]... [--host <h>]... [--dry-run] [--name <path>] [--config <file>]",
 	flags:   redactFlags,
 	run:     runRedact,
