@@ -19,3 +19,6 @@ go vet ./...
 
 echo "== go test"
 CI=true go test ./...
+
+echo "== packaging"
+scripts/test-packaging.sh
