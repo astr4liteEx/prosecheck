@@ -39,11 +39,13 @@ tar -xzf "$tmp/one/themis_snapshot_linux_$arch.tar.gz" -C "$tmp/unpacked"
 archive="$tmp/unpacked/themis_snapshot_linux_$arch"
 bash "$archive/install.sh" --bin-dir "$tmp/archive-bin"
 scripts/install.sh --bin-dir "$tmp/source-bin"
-expected="themis $(sed -n 's/^themis: *\([^ #]*\).*/\1/p' versions)"
+expected=$(sed -n 's/^themis: *\([^ #]*\).*/\1/p' versions)
 for binary in "$tmp/archive-bin/themis" "$tmp/source-bin/themis"; do
 	actual=$("$binary" version)
-	if [ "${actual%%$'\n'*}" != "$expected" ]; then
-		echo "$binary: expected version $expected, got $actual" >&2
+	kind=$(printf '%s\n' "$actual" | sed -n 's/.*"kind":"\([^"]*\)".*/\1/p')
+	got=$(printf '%s\n' "$actual" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
+	if [ "$kind" != version ] || [ "$got" != "$expected" ]; then
+		echo "$binary: expected version record for $expected, got $actual" >&2
 		exit 1
 	fi
 done
