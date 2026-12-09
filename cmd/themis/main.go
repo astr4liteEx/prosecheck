@@ -134,7 +134,7 @@ func usage(w io.Writer) {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
 	}
 	fmt.Fprintf(w, "  %-8s %s\n  %-8s %s\n\n", "setup", "Download the pinned backends", "version", "Print the version and the pinned backends")
-	fmt.Fprintf(w, "Each check reads the files given, else stdin, and writes problem records;\non a terminal it shows the problems with their source lines.\nchecks <check> --help gives its flags.\n")
+	fmt.Fprintf(w, "Each check reads the files given, else stdin, and writes problem records;\non a terminal it shows the problems with their source lines.\nthemis <check> --help gives its flags.\n")
 }
 
 func printJSON(w io.Writer, v any) int {
