@@ -14,8 +14,8 @@ import (
 	"github.com/astr4liteEx/chainkit/cli"
 	"github.com/astr4liteEx/chainkit/record"
 
-	root "github.com/astr4liteEx/themis"
-	"github.com/astr4liteEx/themis/problems"
+	root "github.com/astr4liteEx/prosecheck"
+	"github.com/astr4liteEx/prosecheck/problems"
 )
 
 // newTool builds the command tree. Commands are made afresh for every run,
@@ -29,7 +29,7 @@ func newTool() *cli.Tool {
 	return &cli.Tool{
 		Name:           prog,
 		Summary:        "Check writing before it goes out: lint, spelling, style and secrets",
-		Long:           "themis checks writing before it goes out: Markdown lint, spelling and grammar,\nhouse style, and secrets, each by a pinned offline backend.\n\nEach check reads the files given, else stdin, and writes problem records;\non a terminal it shows the problems with their source lines.\nthemis <check> --help gives its flags.",
+		Long:           "prosecheck checks writing before it goes out: Markdown lint, spelling and grammar,\nhouse style, and secrets, each by a pinned offline backend.\n\nEach check reads the files given, else stdin, and writes problem records;\non a terminal it shows the problems with their source lines.\nprosecheck <check> --help gives its flags.",
 		Version:        root.Version(),
 		SchemaVersions: map[string]int{"problem": 1},
 		Commands:       commands,
@@ -71,7 +71,7 @@ func annotations(c check) map[string]string {
 		cli.OutputAnnotation: "records",
 		cli.EmitsAnnotation:  "problem",
 	}
-	// all runs the other checks itself; rpt-tui would otherwise run each
+	// all runs the other checks itself; report-tui would otherwise run each
 	// check twice by treating it as a checker.
 	if c.name != allCmd.name {
 		a[cli.RolesAnnotation] = record.RoleChecker
@@ -181,7 +181,7 @@ func emitVersion(w io.Writer) error {
 	return record.Emit(w, record.VersionInfo{
 		Kind:          record.KindVersion,
 		SchemaVersion: 1,
-		Version:       pins.Themis,
+		Version:       pins.Prosecheck,
 		SchemaVersions: map[string]int{
 			"version": 1,
 			"command": 1,

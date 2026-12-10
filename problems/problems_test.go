@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 )
 
 func TestByteColumn(t *testing.T) {
@@ -36,16 +36,16 @@ func TestUTF16Column(t *testing.T) {
 
 func TestOutRecordsAndText(t *testing.T) {
 	var out, errOut bytes.Buffer
-	o := New("rpt-lint", "lint", &out, &errOut)
+	o := New("report-lint", "lint", &out, &errOut)
 	o.Add(sdk.Problem{Path: "findings/a.md", Line: 3, Column: 2, Rule: "lint/MD025", Level: sdk.Warning, Message: "two titles", Rev: "r1"})
 	if code := o.Flush(); code != ExitOK {
 		t.Fatalf("warnings only: exit %d, want 0", code)
 	}
-	want := `{"kind":"problem","path":"findings/a.md","line":3,"column":2,"rule":"lint/MD025","level":"warning","message":"two titles","command":"lint","rev":"r1"}` + "\n"
+	want := `{"kind":"problem","path":"findings/a.md","line":3,"column":2,"rule":"lint/MD025","level":"warning","message":"two titles","command":"lint","rev":"r1","schema_version":1}` + "\n"
 	if out.String() != want {
 		t.Errorf("stdout\n got %s\nwant %s", out.String(), want)
 	}
-	if got := errOut.String(); got != "rpt-lint: findings/a.md:3:2: warning: two titles [lint/MD025]\n" {
+	if got := errOut.String(); got != "report-lint: findings/a.md:3:2: warning: two titles [lint/MD025]\n" {
 		t.Errorf("stderr = %q", got)
 	}
 }
@@ -77,7 +77,7 @@ func TestExitCodes(t *testing.T) {
 
 func TestPassKeepsCommand(t *testing.T) {
 	var out bytes.Buffer
-	o := New("rpt-lint", "lint", &out, &bytes.Buffer{})
+	o := New("report-lint", "lint", &out, &bytes.Buffer{})
 	o.Pass(sdk.Problem{Path: "", Rule: "exists", Level: sdk.Error, Message: "no F-009", Command: "finding"})
 	if !strings.Contains(out.String(), `"command":"finding"`) {
 		t.Errorf("command changed: %s", out.String())
@@ -86,11 +86,11 @@ func TestPassKeepsCommand(t *testing.T) {
 
 func TestFail(t *testing.T) {
 	var errOut bytes.Buffer
-	o := New("rpt-spag", "spag", &bytes.Buffer{}, &errOut)
-	if code := o.Fail("harper-cli not found; run rpt plugins-setup backends"); code != 3 {
+	o := New("report-spag", "spag", &bytes.Buffer{}, &errOut)
+	if code := o.Fail("harper-cli not found; run report plugins-setup backends"); code != 3 {
 		t.Errorf("Fail = %d", code)
 	}
-	if errOut.String() != "rpt-spag: harper-cli not found; run rpt plugins-setup backends\n" {
+	if errOut.String() != "report-spag: harper-cli not found; run report plugins-setup backends\n" {
 		t.Errorf("stderr = %q", errOut.String())
 	}
 }
@@ -108,7 +108,7 @@ func TestDevNullIsNotATerminal(t *testing.T) {
 	}
 }
 
-// The terminal view is rpt's: level[rule] message, the place, the source
+// The terminal view is report's: level[rule] message, the place, the source
 // line with a caret under the span, and totals.
 func TestWriteDiagnostics(t *testing.T) {
 	var b strings.Builder

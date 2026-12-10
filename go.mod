@@ -1,4 +1,4 @@
-module github.com/astr4liteEx/themis
+module github.com/astr4liteEx/prosecheck
 
 go 1.27.0
 
@@ -7,7 +7,7 @@ toolchain go1.27.4
 require (
 	charm.land/lipgloss/v2 v2.0.1
 	github.com/astr4liteEx/chainkit v0.0.0
-	github.com/astr4liteEx/rpt/sdk v0.2.0
+	github.com/astr4liteEx/report/sdk v0.2.0
 	github.com/charmbracelet/colorprofile v0.4.2
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/charmbracelet/x/term v0.2.2
@@ -40,3 +40,5 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/text v0.24.0 // indirect
 )
+
+replace github.com/astr4liteEx/report/sdk => ../report/sdk

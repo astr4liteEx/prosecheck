@@ -12,12 +12,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/doc"
-	"github.com/astr4liteEx/themis/problems"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/doc"
+	"github.com/astr4liteEx/prosecheck/problems"
 )
 
 // flagSpec is one flag a check takes: --name, with a value when value is
@@ -52,10 +52,10 @@ type runner struct {
 	out    *problems.Out
 	cfg    config
 	failed int // set by a reading error, malformed lines and the like: exit 1 at the end
-	// notice writes a line for people: out.Notice, or in themis all a
+	// notice writes a line for people: out.Notice, or in prosecheck all a
 	// buffer per check, printed in order once they're done.
 	notice func(format string, args ...any)
-	// scoped is set for one check of themis all: rule flags name rules
+	// scoped is set for one check of prosecheck all: rule flags name rules
 	// with the check (spell/SpellCheck), and only this check's apply.
 	scoped bool
 	src    *sources
@@ -162,7 +162,7 @@ func newRunner(c check, files []string, flags map[string][]string, stdin io.Read
 }
 
 // rules is a rule flag's values (--disable, --enable) for this check. In
-// themis all they name the check (spell/SpellCheck), and the prefix is
+// prosecheck all they name the check (spell/SpellCheck), and the prefix is
 // dropped.
 func (r *runner) rules(flag string) []string {
 	if !r.scoped {
@@ -305,14 +305,14 @@ type allow struct {
 	Note   string `yaml:"note"`
 }
 
-// configDir is $XDG_CONFIG_HOME/themis, else ~/.config/themis.
+// configDir is $XDG_CONFIG_HOME/prosecheck, else ~/.config/prosecheck.
 func configDir() string {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".config")
 	}
-	return filepath.Join(dir, "themis")
+	return filepath.Join(dir, "prosecheck")
 }
 
 // loadConfig reads the user's config.yaml, then extra (--config) over it:

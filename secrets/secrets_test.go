@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/themis/internal/testenv"
+	"github.com/astr4liteEx/prosecheck/internal/testenv"
 )
 
 // Provider-style values are put together at run time, so the repository

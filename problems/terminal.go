@@ -1,6 +1,6 @@
 package problems
 
-// The terminal view, in rpt's look (rpt's internal/cli): problems
+// The terminal view, in report's look (report's internal/cli): problems
 // compiler-style on stderr, with the source line and a caret under the
 // problem, then "N errors, M warnings". The terminal's own ANSI colours, so
 // output follows the user's theme; colour is dropped under NO_COLOR or
@@ -19,7 +19,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 )
 
 var (
@@ -122,7 +122,7 @@ func count(n int, noun string) string {
 	return fmt.Sprintf("%d %s", n, noun)
 }
 
-// Clean makes text safe to print on a terminal, as rpt does: control
+// Clean makes text safe to print on a terminal, as report does: control
 // characters other than newline and tab, and the bidirectional controls
 // that reorder what a line shows, are written as visible escapes (\x1b,
 // ‮), and bytes that aren't UTF-8 as \xNN. Documents and messages are

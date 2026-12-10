@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/astr4liteEx/themis/internal/testenv"
+	"github.com/astr4liteEx/prosecheck/internal/testenv"
 	"golang.org/x/sys/unix"
 )
 
@@ -59,13 +59,13 @@ func TestCLITerminalMasksSecrets(t *testing.T) {
 		t.Fatal(readErr)
 	}
 	if ctx.Err() != nil {
-		t.Fatalf("themis secrets: %v", ctx.Err())
+		t.Fatalf("prosecheck secrets: %v", ctx.Err())
 	}
 	if strings.Contains(stdout.String()+string(stderr), key) {
 		t.Fatal("terminal or record output printed the secret")
 	}
 	if exit, ok := runErr.(*exec.ExitError); !ok || exit.ExitCode() != 1 {
-		t.Fatalf("themis secrets: %v\nstdout: %s\nstderr: %s", runErr, stdout.String(), stderr)
+		t.Fatalf("prosecheck secrets: %v\nstdout: %s\nstderr: %s", runErr, stdout.String(), stderr)
 	}
 	if !strings.Contains(stdout.String(), `"rule":"secrets/generic-api-key"`) {
 		t.Errorf("no secret problem record: %s", stdout.String())

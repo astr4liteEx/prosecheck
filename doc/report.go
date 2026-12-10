@@ -5,17 +5,17 @@ import (
 	"os"
 	"strings"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 )
 
-// ErrNoFile is an rpt record that doesn't name its file: one read without
+// ErrNoFile is an report record that doesn't name its file: one read without
 // --lines.
 var ErrNoFile = errors.New("the record names no file; read it with --lines")
 
-// FromItem is an rpt finding or page read with --lines, as a Markdown
-// document: the file rpt names, under path (the record's report-relative
+// FromItem is an report finding or page read with --lines, as a Markdown
+// document: the file report names, under path (the record's report-relative
 // path), with its title as a piece where the frontmatter holds it. A file
-// that's gone since rpt listed it is an os.ErrNotExist error.
+// that's gone since report listed it is an os.ErrNotExist error.
 func FromItem(path, id, rev, title string, l *sdk.Lines) (*Doc, error) {
 	if l == nil || l.File == "" {
 		return nil, ErrNoFile
@@ -32,8 +32,8 @@ func FromItem(path, id, rev, title string, l *sdk.Lines) (*Doc, error) {
 	return d, nil
 }
 
-// AddCaptions adds the captions of the document's images, from rpt evidence
-// records (rpt evidence get), as pieces: each image link in the body with
+// AddCaptions adds the captions of the document's images, from report evidence
+// records (report evidence get), as pieces: each image link in the body with
 // text, owned by the document's ID.
 func (d *Doc) AddCaptions(ev []sdk.Evidence) {
 	for _, e := range ev {

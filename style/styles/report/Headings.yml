@@ -1,4 +1,4 @@
-# Headings in sentence case: rpt's own headings are ("Proof of concept"),
+# Headings in sentence case: report's own headings are ("Proof of concept"),
 # and a report reads best when every heading matches. Add names to
 # exceptions by pull request.
 extends: capitalization

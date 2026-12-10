@@ -1,4 +1,4 @@
-package themis
+package prosecheck
 
 import (
 	"regexp"
@@ -7,7 +7,7 @@ import (
 
 func TestVersionsParse(t *testing.T) {
 	v := Pins()
-	if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(v.Themis) {
+	if !regexp.MustCompile(`^v\d+\.\d+\.\d+$`).MatchString(v.Prosecheck) {
 		t.Errorf("versions: %+v", v)
 	}
 	for name, b := range v.Backends {
@@ -28,7 +28,7 @@ func TestVersionsParse(t *testing.T) {
 }
 
 func TestParseVersionsErrors(t *testing.T) {
-	for _, bad := range []string{"backends: {}\n", "themis: v0.1.0\nbackends: {x: {}}\n", "::"} {
+	for _, bad := range []string{"backends: {}\n", "prosecheck: v0.1.0\nbackends: {x: {}}\n", "::"} {
 		if _, err := ParseVersions([]byte(bad)); err == nil {
 			t.Errorf("%q parsed", bad)
 		}

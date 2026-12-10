@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/prosecheck/doc"
 )
 
 func TestDisabledRules(t *testing.T) {
@@ -18,14 +18,14 @@ func TestDisabledRules(t *testing.T) {
 func TestRumdlConfig(t *testing.T) {
 	c := Options{Options: map[string]map[string]any{
 		"MD007": {"indent": 4.0},
-		"MD044": {"names": []any{"rpt", "Burp Suite"}, "code-blocks": false, "odd key": 1.5},
+		"MD044": {"names": []any{"report", "Burp Suite"}, "code-blocks": false, "odd key": 1.5},
 		"MD003": {"style": `a"b`, "nested": map[string]any{"x": 1.0}},
 	}}
 	got, err := Config(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `# Written by themis for one run.
+	want := `# Written by prosecheck for one run.
 [global]
 disable = ["MD013", "MD014", "MD036", "MD040", "MD041", "MD043"]
 
@@ -38,7 +38,7 @@ indent = 4
 
 [MD044]
 code-blocks = false
-names = ["rpt", "Burp Suite"]
+names = ["report", "Burp Suite"]
 "odd key" = 1.5
 `
 	if got != want {

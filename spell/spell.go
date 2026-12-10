@@ -1,6 +1,6 @@
 // Package spell checks spelling and grammar with Harper, offline, and
 // reports each lint as a warning. Markdown documents have their code and
-// frontmatter skipped, and their pieces (an rpt finding's title and image
+// frontmatter skipped, and their pieces (an report finding's title and image
 // captions) checked too; plain text is checked whole. A shipped pentest
 // word list is always on, and spelling hits inside hostnames, IPs and URLs
 // are dropped.
@@ -18,10 +18,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -249,7 +249,7 @@ type harperLint struct {
 func parseHarper(stdout []byte, inputs int) ([]harperFile, error) {
 	var out []harperFile
 	if err := json.Unmarshal(stdout, &out); err != nil {
-		return nil, fmt.Errorf("harper-cli wrote output themis can't read: %v", err)
+		return nil, fmt.Errorf("harper-cli wrote output prosecheck can't read: %v", err)
 	}
 	if len(out) != inputs {
 		return nil, fmt.Errorf("harper-cli answered for %d files, not %d", len(out), inputs)

@@ -7,16 +7,16 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/astr4liteEx/themis/backend"
+	"github.com/astr4liteEx/prosecheck/backend"
 )
 
-// RepoRoot is the themis checkout.
+// RepoRoot is the prosecheck checkout.
 func RepoRoot() string {
 	_, file, _, _ := runtime.Caller(0)
 	return filepath.Join(filepath.Dir(file), "..", "..")
 }
 
-// Backend finds the pinned backend name as themis would, and skips the
+// Backend finds the pinned backend name as prosecheck would, and skips the
 // test when there is none (fails it under CI=true). Call it before
 // changing XDG_DATA_HOME, which is where the private backends folder is.
 func Backend(t testing.TB, name string) *backend.Backend {

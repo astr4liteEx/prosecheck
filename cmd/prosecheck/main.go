@@ -1,12 +1,12 @@
-// Command themis reviews writing before it goes out: Markdown lint,
+// Command prosecheck reviews writing before it goes out: Markdown lint,
 // spelling and grammar, house style, and secrets, each by a pinned offline
-// backend. It reads plain text, Markdown, or rpt records, and writes
-// problem records (on a terminal, compiler-style problems, as rpt shows
+// backend. It reads plain text, Markdown, or report records, and writes
+// problem records (on a terminal, compiler-style problems, as report shows
 // them):
 //
-//	themis lint|spell|style|secrets|all [<file>...] [flags]
-//	themis setup
-//	themis version
+//	prosecheck lint|spell|style|secrets|all [<file>...] [flags]
+//	prosecheck setup
+//	prosecheck version
 //
 // See README.md.
 package main
@@ -23,16 +23,16 @@ import (
 
 	"github.com/astr4liteEx/chainkit/cli"
 
-	root "github.com/astr4liteEx/themis"
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/lint"
-	"github.com/astr4liteEx/themis/problems"
-	"github.com/astr4liteEx/themis/secrets"
-	"github.com/astr4liteEx/themis/spell"
-	"github.com/astr4liteEx/themis/style"
+	root "github.com/astr4liteEx/prosecheck"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/lint"
+	"github.com/astr4liteEx/prosecheck/problems"
+	"github.com/astr4liteEx/prosecheck/secrets"
+	"github.com/astr4liteEx/prosecheck/spell"
+	"github.com/astr4liteEx/prosecheck/style"
 )
 
-const prog = "themis"
+const prog = "prosecheck"
 
 // describe is a command's --describe answer as the older command line wrote
 // it; tests read it to check the roles a command advertises.
@@ -55,18 +55,18 @@ type check struct {
 	evidence                  bool // it reads text evidence (secrets)
 }
 
-// cmds are the checks, in the order themis all reports them.
+// cmds are the checks, in the order prosecheck all reports them.
 var cmds = []check{
-	{name: "lint", summary: "Lint Markdown with rumdl", use: "lint [<file>...]", usage: "themis lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint, backend: lint.Backend, check: checkLint},
-	{name: "spell", summary: "Check spelling and grammar with Harper", use: "spell [<file>...]", usage: "themis spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runCheck, backend: spell.Backend, check: checkSpell},
-	{name: "style", summary: "Check wording and house style with Vale", use: "style [<file>...]", usage: "themis style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runCheck, backend: style.Backend, check: checkStyle},
-	{name: "secrets", summary: "Find secrets with betterleaks", use: "secrets [<file>...]", usage: "themis secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets, backend: secrets.Backend, check: checkSecrets, evidence: true},
+	{name: "lint", summary: "Lint Markdown with rumdl", use: "lint [<file>...]", usage: "prosecheck lint [<file>...] [--diff] " + commonUsage, flags: lintFlags, run: runLint, backend: lint.Backend, check: checkLint},
+	{name: "spell", summary: "Check spelling and grammar with Harper", use: "spell [<file>...]", usage: "prosecheck spell [<file>...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... " + commonUsage, flags: spellFlags, run: runCheck, backend: spell.Backend, check: checkSpell},
+	{name: "style", summary: "Check wording and house style with Vale", use: "style [<file>...]", usage: "prosecheck style [<file>...] [--style <name>]... [--all] " + commonUsage, flags: styleFlags, run: runCheck, backend: style.Backend, check: checkStyle},
+	{name: "secrets", summary: "Find secrets with betterleaks", use: "secrets [<file>...]", usage: "prosecheck secrets [<file>...] [--hash] [--no-evidence] " + commonUsage, flags: secretsFlags, run: runSecrets, backend: secrets.Backend, check: checkSecrets, evidence: true},
 }
 
 // allCmd runs every check at once. It isn't in cmds, which are what it runs.
 var allCmd = check{
 	name: "all", summary: "Run every check: lint, spell, style and secrets", use: "all [<file>...]",
-	usage: "themis all [<file>...] [--only <check>,...] [--skip <check>,...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... [--style <name>]... [--no-evidence] " + commonUsage,
+	usage: "prosecheck all [<file>...] [--only <check>,...] [--skip <check>,...] [--dialect gb|us|au|ca|in] [--word <w>]... [--words <file>]... [--style <name>]... [--no-evidence] " + commonUsage,
 	flags: allFlags, run: runAll, evidence: true,
 }
 
@@ -96,7 +96,7 @@ func setup(ctx context.Context, client *http.Client, pins root.Versions, stdout,
 		pin := pins.Backends[name]
 		a, ok := pin.Assets[platform]
 		if !ok {
-			fmt.Fprintf(stderr, "%s: no %s %s build for %s; themis supports linux and darwin on amd64 and arm64\n", prog, name, pin.Version, platform)
+			fmt.Fprintf(stderr, "%s: no %s %s build for %s; prosecheck supports linux and darwin on amd64 and arm64\n", prog, name, pin.Version, platform)
 			return problems.ExitFailed
 		}
 		path, fresh, err := backend.Install(ctx, client, name, pin.Version, a)

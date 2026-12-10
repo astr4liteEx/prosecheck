@@ -9,7 +9,7 @@ jobs:
   release:
     uses: astr4liteEx/chainkit/.github/workflows/reusable-release.yml@rebuild
     with:
-      release-name: themis
+      release-name: prosecheck
       chainkit-repository: astr4liteEx/chainkit
       chainkit-ref: rebuild
     secrets:

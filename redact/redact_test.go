@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/internal/testenv"
-	"github.com/astr4liteEx/themis/secrets"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/internal/testenv"
+	"github.com/astr4liteEx/prosecheck/secrets"
 )
 
 func run(t *testing.T, text string, leaks []secrets.Leak, o Options) (string, []Change) {

@@ -1,8 +1,8 @@
-// Package problems is how a check reports, the way rpt does: problem
-// records (rpt's kind, which any tool may emit) on stdout unless it is a
+// Package problems is how a check reports, the way report does: problem
+// records (report's kind, which any tool may emit) on stdout unless it is a
 // terminal; on stderr, one line each, or on a terminal the problems
 // compiler-style with their source lines; and the exit code that follows
-// from them. themis and the rpt plugins built on it share it; each names
+// from them. prosecheck and the report plugins built on it share it; each names
 // itself in the stderr prefix.
 package problems
 
@@ -14,12 +14,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 
-	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/prosecheck/doc"
 )
 
-// The exit codes a check uses (rpt's protocol, which themis follows).
+// The exit codes a check uses (report's protocol, which prosecheck follows).
 const (
 	ExitOK       = 0 // no errors (warnings alone don't fail, unless strict)
 	ExitProblems = 1 // an error-level problem, or a warning under --strict
@@ -48,8 +48,8 @@ type Out struct {
 	err    error
 }
 
-// New starts the output of program prog (its stderr prefix: "themis",
-// "rpt-lint"), whose problems carry command (their command member).
+// New starts the output of program prog (its stderr prefix: "prosecheck",
+// "report-lint"), whose problems carry command (their command member).
 func New(prog, command string, stdout, stderr io.Writer) *Out {
 	return &Out{prog: prog, command: command, stdout: stdout, stderr: stderr, records: !IsTerminal(stdout), diag: IsTerminal(stderr)}
 }
@@ -61,7 +61,7 @@ func (o *Out) Add(p sdk.Problem) {
 	o.emit(p)
 }
 
-// Pass reports a problem another command found (rpt's exists, say),
+// Pass reports a problem another command found (report's exists, say),
 // unchanged: a problem's command is never changed downstream.
 func (o *Out) Pass(p sdk.Problem) {
 	p.Kind = sdk.KindProblem
@@ -137,7 +137,7 @@ func (o *Out) Flush() int {
 }
 
 // Records reports whether stdout gets records: it isn't a terminal. A
-// check passes its input records through only then, as rpt does.
+// check passes its input records through only then, as report does.
 func (o *Out) Records() bool { return o.records }
 
 // JSON makes records go to stdout even when it is a terminal, as --json
@@ -183,7 +183,7 @@ func Text(prog string, p sdk.Problem) string {
 }
 
 // ByteColumn turns a 1-based column counted in code points into the 1-based
-// byte column rpt uses; see doc.ByteColumn.
+// byte column report uses; see doc.ByteColumn.
 func ByteColumn(line string, col int) int { return doc.ByteColumn(line, col) }
 
 // UTF16Column turns a 1-based column counted in UTF-16 code units (some

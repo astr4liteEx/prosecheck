@@ -10,19 +10,19 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 
-	"github.com/astr4liteEx/themis/doc"
-	"github.com/astr4liteEx/themis/problems"
+	"github.com/astr4liteEx/prosecheck/doc"
+	"github.com/astr4liteEx/prosecheck/problems"
 )
 
 // input is everything a run reads.
 type input struct {
 	docs []*doc.Doc
-	// evidence are the rpt evidence records read, for captions and (in
+	// evidence are the report evidence records read, for captions and (in
 	// secrets) text evidence.
 	evidence []sdk.Evidence
-	// records is set when any source was rpt records.
+	// records is set when any source was report records.
 	records bool
 }
 
@@ -35,7 +35,7 @@ func (r *runner) read(pass bool) (*input, int) {
 	sources := r.files
 	if len(sources) == 0 {
 		if f, ok := r.stdin.(*os.File); ok && isTerminal(f) {
-			r.out.Notice("no input: give files, or pipe text, Markdown or rpt records\nusage: %s", r.check.usage)
+			r.out.Notice("no input: give files, or pipe text, Markdown or report records\nusage: %s", r.check.usage)
 			return nil, problems.ExitUsage
 		}
 		sources = []string{"-"}
@@ -74,10 +74,10 @@ func (r *runner) read(pass bool) (*input, int) {
 		d.AddCaptions(in.evidence)
 	}
 	r.src.add(in.docs...)
-	// A chain of plain files (themis lint a.md | themis spell) hands the
+	// A chain of plain files (prosecheck lint a.md | prosecheck spell) hands the
 	// next check only problem records: say so rather than pass silently.
 	if in.records && len(in.docs) == 0 && (len(in.evidence) == 0 || !r.check.evidence) {
-		r.out.Notice("nothing to check: the records hold no finding or page read with --lines (only rpt records chain; check plain files with themis all)")
+		r.out.Notice("nothing to check: the records hold no finding or page read with --lines (only report records chain; check plain files with prosecheck all)")
 	}
 	return in, -1
 }
@@ -101,7 +101,7 @@ func (r *runner) format(src, name string, b []byte) string {
 	return inText
 }
 
-// readRecords reads an rpt record stream: finding and page records read
+// readRecords reads an report record stream: finding and page records read
 // with --lines become Markdown documents from the files they name (their
 // path and rev carried onto problems), and evidence records give captions
 // and text evidence. Every record is passed through when pass is set; a
@@ -109,7 +109,7 @@ func (r *runner) format(src, name string, b []byte) string {
 func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 	for rec, err := range sdk.Records(bytes.NewReader(b)) {
 		if le, ok := errors.AsType[*sdk.LineError](err); ok {
-			// rpt's form: an error problem at the line (exit 1).
+			// report's form: an error problem at the line (exit 1).
 			r.out.Add(sdk.Problem{Path: name, Line: le.Line, Rule: "input", Level: sdk.Error, Message: fmt.Sprintf("not a record: %v", le.Err)})
 			continue
 		}
@@ -148,7 +148,7 @@ func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 }
 
 func (r *runner) badRecord(name string, rec sdk.Rec) {
-	r.out.Notice("%s:%d: a %s record themis can't read", name, rec.Line, rec.Kind)
+	r.out.Notice("%s:%d: a %s record prosecheck can't read", name, rec.Line, rec.Kind)
 	r.failed++
 }
 
@@ -164,7 +164,7 @@ func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines) {
 	d, err := doc.FromItem(path, id, rev, title, l)
 	switch {
 	case errors.Is(err, doc.ErrNoFile):
-		r.out.Notice("skipped %s: %v (rpt finding get --json --lines)", label, err)
+		r.out.Notice("skipped %s: %v (report finding get --json --lines)", label, err)
 	case errors.Is(err, os.ErrNotExist):
 		r.out.Notice("skipped %s: %s is gone", label, l.File)
 	case err != nil:

@@ -1,7 +1,7 @@
-// Package themis holds what every themis package shares from the repo
+// Package prosecheck holds what every prosecheck package shares from the repo
 // root: the pins in the versions file. The checks themselves are in lint,
-// spell, style and secrets; the command is cmd/themis.
-package themis
+// spell, style and secrets; the command is cmd/prosecheck.
+package prosecheck
 
 import (
 	_ "embed"
@@ -16,8 +16,8 @@ var versionsFile []byte
 
 // Versions is the versions file: every pinned version in the repo.
 type Versions struct {
-	// Themis is this tool's release.
-	Themis string `yaml:"themis"`
+	// Prosecheck is this tool's release.
+	Prosecheck string `yaml:"prosecheck"`
 	// Backends are the wrapped tools, by executable name.
 	Backends map[string]Backend `yaml:"backends"`
 }
@@ -49,7 +49,7 @@ func Pins() Versions {
 }
 
 // Version is this tool's release, as the versions file pins it.
-func Version() string { return Pins().Themis }
+func Version() string { return Pins().Prosecheck }
 
 // ParseVersions parses a versions file.
 func ParseVersions(b []byte) (Versions, error) {
@@ -57,8 +57,8 @@ func ParseVersions(b []byte) (Versions, error) {
 	if err := yaml.Unmarshal(b, &v); err != nil {
 		return v, fmt.Errorf("versions: %w", err)
 	}
-	if v.Themis == "" {
-		return v, fmt.Errorf("versions: themis is required")
+	if v.Prosecheck == "" {
+		return v, fmt.Errorf("versions: prosecheck is required")
 	}
 	for name, b := range v.Backends {
 		if b.Version == "" {

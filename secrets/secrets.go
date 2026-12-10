@@ -29,10 +29,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/doc"
 )
 
 // Backend is the backend's name in the versions file.
@@ -45,7 +45,7 @@ var shippedRules string
 // disabled, then the shipped rules.
 func Config(disabled []string) string {
 	var b strings.Builder
-	b.WriteString("title = 'themis'\n\n[extend]\nuseDefault = true\ndisabledRules = [")
+	b.WriteString("title = 'prosecheck'\n\n[extend]\nuseDefault = true\ndisabledRules = [")
 	for i, r := range disabled {
 		if i > 0 {
 			b.WriteString(", ")
@@ -149,7 +149,7 @@ type finding struct {
 func parse(stdout []byte, inputs [][]byte) ([]Leak, error) {
 	var fs []finding
 	if err := json.Unmarshal(stdout, &fs); err != nil {
-		return nil, fmt.Errorf("betterleaks wrote output themis can't read: %v", err)
+		return nil, fmt.Errorf("betterleaks wrote output prosecheck can't read: %v", err)
 	}
 	var out []Leak
 	for _, f := range fs {
@@ -289,7 +289,7 @@ func Preview(secret string) string {
 
 // AllowMarkers are the byte offsets of every gitleaks:allow and
 // betterleaks:allow comment in data, which betterleaks would honour on its
-// own and themis never does.
+// own and prosecheck never does.
 func AllowMarkers(data []byte) []int {
 	var out []int
 	for _, m := range allowMarker.FindAllIndex(data, -1) {
@@ -337,9 +337,9 @@ type Large struct {
 	Size int64
 }
 
-// EvidenceDocs reads the text evidence rpt evidence records name (rpt
+// EvidenceDocs reads the text evidence report evidence records name (report
 // evidence get), once per file: the files that exist, aren't images by
-// rpt's media type or by content, and fit MaxEvidence. rel names a file
+// report's media type or by content, and fit MaxEvidence. rel names a file
 // from its absolute path.
 func EvidenceDocs(ev []sdk.Evidence, rel func(abs string) string) Evidence {
 	var out Evidence
@@ -357,7 +357,7 @@ func EvidenceDocs(ev []sdk.Evidence, rel func(abs string) string) Evidence {
 		if err != nil {
 			continue
 		}
-		// rpt's media type (from the extension, else the content) first:
+		// report's media type (from the extension, else the content) first:
 		// an image is never scanned, whatever its bytes look like.
 		if strings.HasPrefix(e.MediaType, "image/") || !IsText(head) {
 			out.Images++

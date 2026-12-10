@@ -1,6 +1,6 @@
-// Package doc is what every themis check reads: a document, which is a
+// Package doc is what every prosecheck check reads: a document, which is a
 // text and the name its problems carry, and is either Markdown or plain
-// text. Documents come from files, from stdin, or from rpt records (a
+// text. Documents come from files, from stdin, or from report records (a
 // finding or page read with --lines, which names its file).
 //
 // A check never reads a document's file itself: it stages each document's
@@ -22,28 +22,28 @@ import (
 // Doc is one document to check.
 type Doc struct {
 	// Path is what problems name: the path as given, a report-relative
-	// path from an rpt record, or "-" for stdin.
+	// path from an report record, or "-" for stdin.
 	Path string
 	// Text is the whole content.
 	Text []byte
 	// Markdown is set for Markdown; plain text otherwise. lint treats every
 	// document as Markdown.
 	Markdown bool
-	// Rev is copied onto every problem in the document: an rpt record's
+	// Rev is copied onto every problem in the document: an report record's
 	// rev, so the problem can be acted on with --if-rev. Empty for files.
 	Rev string
 	// File is the document's file on disk, absolute, when it has one. A
 	// check whose rules look at the file's surroundings (lint's relative
 	// link check) passes it instead of a staged copy.
 	File string
-	// ID is the rpt finding or page ID, when the document is one.
+	// ID is the report finding or page ID, when the document is one.
 	ID string
 	// Pieces are prose a Markdown check would skip but a reader sees: an
-	// rpt finding's title and its image captions. spell checks them.
+	// report finding's title and its image captions. spell checks them.
 	Pieces []Piece
 
 	// lines is Text split, made once on first use; checks may share a
-	// document across goroutines (themis all).
+	// document across goroutines (prosecheck all).
 	lines     []string
 	linesOnce sync.Once
 }

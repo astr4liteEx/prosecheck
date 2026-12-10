@@ -8,13 +8,13 @@ import (
 	"os"
 	"strings"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/problems"
-	"github.com/astr4liteEx/themis/redact"
-	"github.com/astr4liteEx/themis/secrets"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/problems"
+	"github.com/astr4liteEx/prosecheck/redact"
+	"github.com/astr4liteEx/prosecheck/secrets"
 )
 
 var redactFlags = []flagSpec{{"term", true}, {"terms", true}, {"host", true}, {"dry-run", false}}
@@ -24,7 +24,7 @@ var redactCmd = check{
 	name:    "redact",
 	summary: "Mask secrets, and client terms and hosts, in a text",
 	use:     "redact [<file>]",
-	usage:   "themis redact [<file>] [--term <t>]... [--terms <file>]... [--host <h>]... [--dry-run] [--name <path>] [--config <file>]",
+	usage:   "prosecheck redact [<file>] [--term <t>]... [--terms <file>]... [--host <h>]... [--dry-run] [--name <path>] [--config <file>]",
 	flags:   redactFlags,
 	run:     runRedact,
 	backend: secrets.Backend,

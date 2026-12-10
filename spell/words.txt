@@ -1,8 +1,8 @@
-# rpt-spag's shipped pentest word list: words Harper doesn't know that
+# report-spag's shipped pentest word list: words Harper doesn't know that
 # pentest reports use. One token per line, lowercase so any case matches
 # (a capitalised entry matches only itself). Harper has no patterns and no
 # inflections: add plurals as their own lines. Lines starting with # are
-# comments, which rpt-spag strips before passing the list on.
+# comments, which report-spag strips before passing the list on.
 # Contributions by pull request; keep each group sorted.
 
 # Vulnerability classes and attacks

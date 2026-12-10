@@ -33,32 +33,32 @@ func TestShippedStyle(t *testing.T) {
 }
 
 func TestValeINI(t *testing.T) {
-	got := INI(Options{Styles: []string{"rpt", "Acme"}, Disable: []string{"style/rpt.Terms", "rpt.SQLi", "Acme.Tone"}, Enable: []string{"rpt.SQLi", "Acme.Passive"}})
+	got := INI(Options{Styles: []string{"report", "Acme"}, Disable: []string{"style/report.Terms", "report.SQLi", "Acme.Tone"}, Enable: []string{"report.SQLi", "Acme.Passive"}})
 	for _, want := range []string{
 		"StylesPath = styles\n",
 		"MinAlertLevel = warning\n",
 		"IgnoredScopes = ~text.frontmatter.title, code, tt\n\n[*.{md,txt}]\n",
-		"BasedOnStyles = rpt, Acme\n",
-		"Acme.Passive = YES\nAcme.Tone = NO\nrpt.SQLi = YES\nrpt.Terms = NO\n",
+		"BasedOnStyles = report, Acme\n",
+		"Acme.Passive = YES\nAcme.Tone = NO\nreport.SQLi = YES\nreport.Terms = NO\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("ini lacks %q:\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "rpt.SQLi = NO") {
+	if strings.Contains(got, "report.SQLi = NO") {
 		t.Errorf("enable didn't win:\n%s", got)
 	}
 }
 
 func TestUnknownRules(t *testing.T) {
-	rules := map[string][]string{"rpt": {"rpt.Terms", "rpt.SQLi"}}
-	if key, bad := unknownRules(Options{Disable: []string{"rpt.Terms", "style/rpt.Term"}}, rules); key != "disable" || strings.Join(bad, ",") != "rpt.Term" {
+	rules := map[string][]string{"report": {"report.Terms", "report.SQLi"}}
+	if key, bad := unknownRules(Options{Disable: []string{"report.Terms", "style/report.Term"}}, rules); key != "disable" || strings.Join(bad, ",") != "report.Term" {
 		t.Errorf("%s %v", key, bad)
 	}
 	if key, bad := unknownRules(Options{Enable: []string{"Acme.Tone"}}, rules); key != "enable" || len(bad) != 1 {
 		t.Errorf("%s %v", key, bad)
 	}
-	if _, bad := unknownRules(Options{Disable: []string{"style/rpt.SQLi"}}, rules); bad != nil {
+	if _, bad := unknownRules(Options{Disable: []string{"style/report.SQLi"}}, rules); bad != nil {
 		t.Errorf("full name rejected: %v", bad)
 	}
 }

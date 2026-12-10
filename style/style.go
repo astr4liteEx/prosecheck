@@ -1,4 +1,4 @@
-// Package style checks wording and house style with Vale. The shipped rpt
+// Package style checks wording and house style with Vale. The shipped report
 // style (sentence-case headings, pentest wording, product names) is on by
 // default; a team adds its own Vale style folders to a styles folder and
 // names them in Styles. In Markdown it checks body prose, headings, the
@@ -18,17 +18,17 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/astr4liteEx/rpt/sdk"
+	"github.com/astr4liteEx/report/sdk"
 
-	"github.com/astr4liteEx/themis/backend"
-	"github.com/astr4liteEx/themis/doc"
+	"github.com/astr4liteEx/prosecheck/backend"
+	"github.com/astr4liteEx/prosecheck/doc"
 )
 
 // Backend is the backend's name in the versions file.
 const Backend = "vale"
 
 // Shipped is the built-in style's name.
-const Shipped = "rpt"
+const Shipped = "report"
 
 // shipped holds the built-in style, which every run that names it stages.
 //
@@ -45,7 +45,7 @@ func ShippedFS() fs.FS {
 }
 
 // Options are style's settings. Rules are named as Vale names them
-// (rpt.Terms), optionally prefixed (style/rpt.Terms).
+// (report.Terms), optionally prefixed (style/report.Terms).
 type Options struct {
 	// Styles are the styles to check with; empty means the shipped one.
 	Styles []string
@@ -63,7 +63,7 @@ func (o Options) styles() []string {
 	return o.Styles
 }
 
-// RuleID is a rule as Vale names it: rpt.Terms for style/rpt.Terms.
+// RuleID is a rule as Vale names it: report.Terms for style/report.Terms.
 func RuleID(s string) string {
 	if i := strings.LastIndexByte(s, '/'); i >= 0 {
 		return s[i+1:]
@@ -90,7 +90,7 @@ func CheckStyles(o Options) (notice string, err error) {
 				continue
 			}
 			if st, err := os.Stat(filepath.Join(o.Dir, name)); err == nil && st.IsDir() {
-				notice = fmt.Sprintf("ignored %s: rpt is the shipped style; give yours another name", filepath.Join(o.Dir, name))
+				notice = fmt.Sprintf("ignored %s: report is the shipped style; give yours another name", filepath.Join(o.Dir, name))
 			}
 			continue
 		}
@@ -141,7 +141,7 @@ func INI(o Options) string {
 		minLevel = "suggestion"
 	}
 	var b strings.Builder
-	b.WriteString("# Written by themis for one run.\n")
+	b.WriteString("# Written by prosecheck for one run.\n")
 	b.WriteString("StylesPath = styles\n")
 	fmt.Fprintf(&b, "MinAlertLevel = %s\n", minLevel)
 	b.WriteString("IgnoredScopes = ~text.frontmatter.title, code, tt\n\n")
@@ -203,7 +203,7 @@ func stage(dir string, o Options) error {
 }
 
 // Check checks the documents with one Vale call. Problems carry the
-// document's path and rev, the short rule name (rpt.Terms), byte columns,
+// document's path and rev, the short rule name (report.Terms), byte columns,
 // and Vale's suggestions; Vale's errors are errors, the rest warnings. A
 // style that can't be used, or a rule in Disable or Enable that no style in
 // use has, is a *doc.Bad, even with no documents.
@@ -213,7 +213,7 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	}
 	if len(docs) == 0 {
 		// Still check the settings, so a typo in a rule name shows.
-		dir, err := os.MkdirTemp("", "themis-style-")
+		dir, err := os.MkdirTemp("", "prosecheck-style-")
 		if err != nil {
 			return nil, err
 		}
@@ -244,7 +244,7 @@ func Check(ctx context.Context, b *backend.Backend, docs []*doc.Doc, o Options) 
 	for _, path := range slices.Sorted(mapKeys(alerts)) {
 		i := doc.Index(path, len(docs))
 		if i < 0 {
-			return nil, fmt.Errorf("vale reported %s, which themis didn't stage", path)
+			return nil, fmt.Errorf("vale reported %s, which prosecheck didn't stage", path)
 		}
 		d := docs[i]
 		for _, a := range alerts[path] {
@@ -303,7 +303,7 @@ type alert struct {
 func parseVale(stdout []byte) (map[string][]alert, error) {
 	out := map[string][]alert{}
 	if err := json.Unmarshal(stdout, &out); err != nil {
-		return nil, fmt.Errorf("vale wrote output themis can't read: %v", err)
+		return nil, fmt.Errorf("vale wrote output prosecheck can't read: %v", err)
 	}
 	return out, nil
 }
