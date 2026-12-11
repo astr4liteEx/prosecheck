@@ -5,7 +5,6 @@
 **Offline review for writing before it goes out: Markdown lint, spelling and grammar, house style and secrets**
 
 [![CI](https://github.com/astr4liteEx/prosecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/astr4liteEx/prosecheck/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/astr4liteEx/prosecheck.svg)](https://pkg.go.dev/github.com/astr4liteEx/prosecheck)
 ![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8?logo=go&logoColor=white)
 ![Linux](https://img.shields.io/badge/platform-linux-lightgrey)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
@@ -45,15 +44,20 @@ prosecheck redact < capture.log > shareable.log
 
 ## Install
 
-**From a release:** download `prosecheck_<version>_linux_<arch>.tar.gz` (`amd64` or `arm64`) from the [releases page](https://github.com/astr4liteEx/prosecheck/releases), check it against `SHA256SUMS`, and put `prosecheck` on your `PATH`.
-
-**From source** (Go 1.27):
+prosecheck builds from a checkout; it is not published as an installable module.
+Its `go.mod` has local `replace` directives for `../chainkit` and
+`../report/sdk`. Keep this repository beside `chainkit` and `report`, then build
+with Go 1.27:
 
 ```sh
-go install github.com/astr4liteEx/prosecheck/cmd/prosecheck@latest
+go build ./cmd/prosecheck
+install -m 0755 prosecheck "$HOME/.local/bin/prosecheck"
 ```
 
-**Then fetch the backends:**
+The shared `scripts/install.sh --bin-dir <dir>` does the same build; it uses the
+sibling `chainkit` checkout, or the directory named by `CHAINKIT_DIR`.
+
+Fetch the backends after building:
 
 ```sh
 prosecheck setup
@@ -200,12 +204,11 @@ The checks are packages (`lint`, `spell`, `style`, `secrets`) taking `[]*doc.Doc
 
 ```sh
 scripts/check.sh               # what CI runs: fetches the backends into .cache/data, then gofmt, vet and the tests
-scripts/release.sh --snapshot  # builds Linux archives into dist/
+scripts/release.sh --snapshot  # builds local Linux archives into dist/
 scripts/install.sh --bin-dir ~/bin
 ```
 
 The release and install scripts use a sibling `chainkit` checkout, or the
-directory named by `CHAINKIT_DIR`. The install script builds from this tree;
-the archive's `bash install.sh --bin-dir DIR` installs its prebuilt binary.
+directory named by `CHAINKIT_DIR`. The install script builds from this tree.
 
 The tests fail rather than skip without a backend under `CI=true`. A change to what a check finds shows in [report-plugins](https://github.com/astr4liteEx/report-plugins)' golden files too.
