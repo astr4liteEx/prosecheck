@@ -2,6 +2,9 @@
 # Sourced by chainkit's shared release and install scripts.
 # shellcheck disable=SC2034
 package_name=prosecheck
+# Release archives use the version without a leading v.
+# shellcheck disable=SC2034
+package_strip_v=1
 # shellcheck disable=SC2034
 package_builds=("prosecheck=./cmd/prosecheck")
 # shellcheck disable=SC2034
