@@ -23,7 +23,7 @@ Prose that belongs to a document but sits outside its body, which a Markdown che
 _Avoid_: extra, fragment
 
 **Rule**:
-The backend's name for what a problem breaks, prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/report.Terms`, `secrets/github-pat`.
+The backend's name for what a problem breaks, prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/report.Terms`, `secrets/github-pat`. The grammar is `<surface>/<id>`, with two documented exceptions: `input` for a malformed input line, and `redact/<secret-rule|term|host>` for a dry-run change.
 _Avoid_: check (that is the subcommand), test
 
 ## Secrets

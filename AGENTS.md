@@ -14,4 +14,9 @@ Its users so far are report's stock plugins (`../report-plugins`: report-lint, r
 
 - The packages never read a document's file for a backend: they stage its text in the backend's throwaway folder (lint passes a real file, so relative-link checks work), and run the backend with a scrubbed environment (`backend.Run`).
 - Never print a secret. Use `secrets.Preview` and `secrets.Hash`.
+- Run checks through `runner` so pin warnings (`<check>/backendVersion`) and
+  rule prefixes are the same as the command and host plugins.
+- Read whole input through `runner.Limit`: over `limits.max_input` is a clean
+  exit 3, never truncation. Backend temporary folders are 0700, staged files
+  0600, and removed on return; document, don't sweep, leftovers.
 - Provider-style tokens (GitHub, AWS) are built at run time in tests, never committed as literals.

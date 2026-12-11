@@ -129,26 +129,83 @@ func isExecutable(p string) bool {
 
 var versionRE = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)
 
-// CheckVersion runs the backend with args (such as --version) and compares
-// the first version number it prints with the pin. It returns a warning for
-// people, or "" when they match or the backend is the pinned copy. A
-// mismatch never stops a check.
-func (b *Backend) CheckVersion(ctx context.Context, args ...string) string {
-	if b.Pinned {
-		return ""
+// Mismatch is a backend found outside the pinned copy whose version differs
+// from the pin, or whose version can't be read. It never stops a check by
+// itself: callers turn it into a warning problem, and strict mode can fail
+// on that warning.
+type Mismatch struct {
+	Name   string // executable name, as the versions file keys it
+	Path   string // where the executable was found
+	Pinned string // the version in the versions file
+	Found  string // the version it printed, empty when unknown
+	Err    error  // why the version couldn't be read, if it couldn't
+}
+
+// Error is the warning for people; ProblemMessage adds the executable's
+// path for the machine-readable warning.
+func (e *Mismatch) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("%s: couldn't read its version (%v), tested with %s", e.Name, e.Err, e.Pinned)
 	}
+	if e.Found == "" {
+		return fmt.Sprintf("%s: couldn't read its version, tested with %s", e.Name, e.Pinned)
+	}
+	return fmt.Sprintf("%s %s found, tested with %s", e.Name, e.Found, e.Pinned)
+}
+
+// ProblemMessage is the warning problem's message: the actual path and
+// version, so a result can be reproduced and a gate can see what ran.
+func (e *Mismatch) ProblemMessage() string {
+	if e.Err != nil {
+		return fmt.Sprintf("%s from %s: couldn't read its version (%v), tested with %s", e.Name, e.Path, e.Err, e.Pinned)
+	}
+	if e.Found == "" {
+		return fmt.Sprintf("%s from %s: couldn't read its version, tested with %s", e.Name, e.Path, e.Pinned)
+	}
+	return fmt.Sprintf("%s %s from %s, tested with %s", e.Name, e.Found, e.Path, e.Pinned)
+}
+
+// FoundVersion runs the backend with args (such as --version) and returns
+// the first version number it prints. It runs even for the pinned copy, so
+// `prosecheck version` can report what is installed.
+func (b *Backend) FoundVersion(ctx context.Context, args ...string) (string, error) {
 	res, err := b.Run(ctx, Opts{Args: args, Timeout: 10 * time.Second})
 	if err != nil {
-		return fmt.Sprintf("%s: couldn't read its version (%v), tested with %s", b.Name, err, b.Version)
+		return "", err
 	}
 	found := versionRE.FindString(string(res.Stdout) + " " + string(res.Stderr))
 	if found == "" {
-		return fmt.Sprintf("%s: couldn't read its version, tested with %s", b.Name, b.Version)
+		return "", fmt.Errorf("%s printed no version number", b.Name)
+	}
+	return found, nil
+}
+
+// VersionMismatch compares the found backend with the pin. It returns nil
+// when the backend is the pinned copy or its version matches. A mismatch
+// never stops a check.
+func (b *Backend) VersionMismatch(ctx context.Context, args ...string) *Mismatch {
+	if b.Pinned {
+		return nil
+	}
+	found, err := b.FoundVersion(ctx, args...)
+	if err != nil {
+		return &Mismatch{Name: b.Name, Path: b.Path, Pinned: b.Version, Err: err}
 	}
 	if found == strings.TrimPrefix(b.Version, "v") {
-		return ""
+		return nil
 	}
-	return fmt.Sprintf("%s %s found, tested with %s", b.Name, found, b.Version)
+	return &Mismatch{Name: b.Name, Path: b.Path, Pinned: b.Version, Found: found}
+}
+
+// CheckVersion returns the warning for people, or "" when the version
+// matches or the backend is the pinned copy. It keeps the original string
+// API for callers that only print the warning; VersionMismatch carries the
+// actual path and version.
+func (b *Backend) CheckVersion(ctx context.Context, args ...string) string {
+	if m := b.VersionMismatch(ctx, args...); m != nil {
+		return m.Error()
+	}
+	return ""
 }
 
 // Opts is one backend call.

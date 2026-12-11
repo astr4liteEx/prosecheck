@@ -105,14 +105,21 @@ exit 1
 func TestRunTimeout(t *testing.T) {
 	p := fake(t, t.TempDir(), "slow", "sleep 5\n")
 	b := &Backend{Name: "slow", Path: p}
+	var tmp string
 	start := time.Now()
-	_, err := b.Run(context.Background(), Opts{Timeout: 200 * time.Millisecond})
+	_, err := b.Run(context.Background(), Opts{Timeout: 200 * time.Millisecond, Stage: func(dir string) error {
+		tmp = filepath.Dir(dir)
+		return nil
+	}})
 	var to *TimedOut
 	if !errors.As(err, &to) {
 		t.Fatalf("err = %v, want TimedOut", err)
 	}
 	if time.Since(start) > 4*time.Second {
 		t.Errorf("took %s", time.Since(start))
+	}
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Errorf("throwaway folder left after the timeout: %v", err)
 	}
 }
 
@@ -131,6 +138,16 @@ func TestCheckVersion(t *testing.T) {
 	if w := b.CheckVersion(context.Background(), "--version"); w != "tool 0.4.0 found, tested with 0.3.5" {
 		t.Errorf("warning = %q", w)
 	}
+	m := b.VersionMismatch(context.Background(), "--version")
+	if m == nil || m.Name != "tool" || m.Path != p || m.Pinned != "0.3.5" || m.Found != "0.4.0" || m.Err != nil {
+		t.Fatalf("mismatch = %+v", m)
+	}
+	if !strings.Contains(m.ProblemMessage(), p) || !strings.Contains(m.ProblemMessage(), "0.4.0") || !strings.Contains(m.ProblemMessage(), "0.3.5") {
+		t.Errorf("problem message = %q", m.ProblemMessage())
+	}
+	if found, err := b.FoundVersion(context.Background(), "--version"); err != nil || found != "0.4.0" {
+		t.Errorf("FoundVersion = %q %v", found, err)
+	}
 	b.Version = "v0.4.0"
 	if w := b.CheckVersion(context.Background(), "--version"); w != "" {
 		t.Errorf("match warned: %q", w)
@@ -138,5 +155,73 @@ func TestCheckVersion(t *testing.T) {
 	b.Version, b.Pinned = "0.3.5", true
 	if w := b.CheckVersion(context.Background(), "--version"); w != "" {
 		t.Errorf("pinned copy warned: %q", w)
+	}
+	if m := b.VersionMismatch(context.Background(), "--version"); m != nil {
+		t.Errorf("pinned copy mismatch: %+v", m)
+	}
+}
+
+func TestRunStagesPrivateAndCleansUp(t *testing.T) {
+	var tmp string
+	p := fake(t, t.TempDir(), "tool", "cat staged.txt\n")
+	b := &Backend{Name: "tool", Path: p}
+	res, err := b.Run(context.Background(), Opts{Stage: func(dir string) error {
+		tmp = filepath.Dir(dir)
+		for _, d := range []string{tmp, dir} {
+			st, err := os.Stat(d)
+			if err != nil {
+				return err
+			}
+			if st.Mode().Perm() != 0o700 {
+				t.Errorf("%s mode %v, want 0700", d, st.Mode().Perm())
+			}
+		}
+		file := filepath.Join(dir, "staged.txt")
+		if err := os.WriteFile(file, []byte("staged\n"), 0o600); err != nil {
+			return err
+		}
+		if st, err := os.Stat(file); err != nil || st.Mode().Perm() != 0o600 {
+			t.Errorf("staged file mode: %v %v", st, err)
+		}
+		return nil
+	}})
+	if err != nil || string(res.Stdout) != "staged\n" {
+		t.Fatalf("run: %q %v", res.Stdout, err)
+	}
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Errorf("throwaway folder still exists: %v", err)
+	}
+}
+
+func TestRunCleansUpOnStageError(t *testing.T) {
+	var tmp string
+	p := fake(t, t.TempDir(), "tool", "")
+	b := &Backend{Name: "tool", Path: p}
+	stop := errors.New("stop staging")
+	_, err := b.Run(context.Background(), Opts{Stage: func(dir string) error {
+		tmp = filepath.Dir(dir)
+		return stop
+	}})
+	if !errors.Is(err, stop) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Errorf("throwaway folder left after a stage error: %v", err)
+	}
+}
+
+func TestRunCleansUpAfterSignal(t *testing.T) {
+	var tmp string
+	p := fake(t, t.TempDir(), "crash", "kill -KILL $$\n")
+	_, err := (&Backend{Name: "crash", Path: p}).Run(context.Background(), Opts{Stage: func(dir string) error {
+		tmp = filepath.Dir(dir)
+		return nil
+	}})
+	var c *Crashed
+	if !errors.As(err, &c) {
+		t.Fatalf("err = %v, want Crashed", err)
+	}
+	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
+		t.Errorf("throwaway folder left after a signal: %v", err)
 	}
 }

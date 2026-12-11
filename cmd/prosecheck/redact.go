@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/astr4liteEx/prosecheck/backend"
 	"github.com/astr4liteEx/prosecheck/problems"
 	"github.com/astr4liteEx/prosecheck/redact"
+	runnerpkg "github.com/astr4liteEx/prosecheck/runner"
 	"github.com/astr4liteEx/prosecheck/secrets"
 )
 
@@ -61,7 +61,7 @@ func runRedact(ctx context.Context, r *runner) int {
 		r.out.Notice("redact takes one file; it writes the masked text to stdout\nusage: %s", r.check.usage)
 		return problems.ExitUsage
 	}
-	b, code := r.start(ctx)
+	run, code := r.start(ctx)
 	if code >= 0 {
 		return code
 	}
@@ -86,20 +86,22 @@ func runRedact(ctx context.Context, r *runner) int {
 
 	name, src := "-", r.stdin
 	if len(r.files) == 1 && r.files[0] != "-" {
-		f, err := os.Open(r.files[0])
-		if err != nil {
-			return r.out.Fail("%v", err)
-		}
-		defer f.Close()
-		name, src = r.files[0], f
+		name = r.files[0]
 	} else if n := r.get("name"); n != "" {
 		name = n
 	}
-	text, err := io.ReadAll(src)
+	limit := runnerpkg.NewLimit(r.maxInput())
+	var text []byte
+	var err error
+	if len(r.files) == 1 && r.files[0] != "-" {
+		text, err = limit.ReadFile(r.files[0])
+	} else {
+		text, err = limit.ReadAll(src, name)
+	}
 	if err != nil {
 		return r.out.Fail("%v", err)
 	}
-	return redactText(ctx, r, b, name, text, o)
+	return redactText(ctx, r, run.Backend, name, text, o)
 }
 
 func redactText(ctx context.Context, r *runner, b *backend.Backend, name string, text []byte, o redact.Options) int {

@@ -38,6 +38,22 @@ import (
 // Backend is the backend's name in the versions file.
 const Backend = "betterleaks"
 
+// ownRules are the secrets check's own rule IDs, as opposed to
+// betterleaks'. They are exported by OwnRules so hosts such as
+// report-secrets filter and name them from one place.
+var ownRules = []string{"inlineAllow", "evidenceTooLarge"}
+
+// OwnRules returns the secret rules prosecheck owns, not betterleaks'. The
+// slice is a copy: callers may keep or sort it.
+func OwnRules() []string { return slices.Clone(ownRules) }
+
+// IsOwnRule reports whether id (with or without a secrets/ prefix) is one
+// of OwnRules.
+func IsOwnRule(id string) bool {
+	id = strings.TrimPrefix(id, "secrets/")
+	return slices.Contains(ownRules, id)
+}
+
 //go:embed secrets.toml
 var shippedRules string
 
