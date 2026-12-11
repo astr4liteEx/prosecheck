@@ -14,6 +14,7 @@ import (
 	"github.com/astr4liteEx/prosecheck/backend"
 	"github.com/astr4liteEx/prosecheck/doc"
 	"github.com/astr4liteEx/prosecheck/internal/testenv"
+	"github.com/astr4liteEx/prosecheck/rules"
 	"github.com/astr4liteEx/prosecheck/secrets"
 )
 
@@ -89,6 +90,9 @@ func TestSpellText(t *testing.T) {
 	p := r.has("spell/SpellCheck")
 	if r.code != 0 || p == nil || p.Path != "-" || p.Line != 1 || p.Column != 12 || p.EndColumn != 19 || p.Command != "prosecheck" {
 		t.Fatalf("exit %d, %+v\n%s", r.code, r.problems, r.stderr)
+	}
+	if r.has("spell/backendVersion") != nil {
+		t.Errorf("pinned backend warned: %+v", r.problems)
 	}
 	if len(r.problems) != 1 {
 		t.Errorf("hostname flagged: %+v", r.problems)
@@ -191,6 +195,11 @@ func TestSecrets(t *testing.T) {
 	if strings.Contains(r.stdout+r.stderr, key) {
 		t.Errorf("printed the secret")
 	}
+	// The prefixed and short forms of an own rule both filter it, so the
+	// exported own-rule set does not break existing settings.
+	if r = prosecheck(t, text, "secrets", "--disable", "secrets/inlineAllow"); r.has("secrets/inlineAllow") != nil {
+		t.Errorf("prefixed own rule not disabled: %+v", r.problems)
+	}
 	r = again(t, text, "secrets", "--hash")
 	if r.code != 0 || !strings.HasPrefix(r.stdout, secrets.Hash(key)+"  -:1:") || strings.Contains(r.stdout, key) {
 		t.Errorf("--hash: %s", r.stdout)
@@ -254,6 +263,9 @@ func TestAll(t *testing.T) {
 	}
 	order := []string{}
 	for _, p := range r.problems {
+		if !rules.Valid(p.Rule) {
+			t.Errorf("rule %q is outside the grammar", p.Rule)
+		}
 		c, _, _ := strings.Cut(p.Rule, "/")
 		if len(order) == 0 || order[len(order)-1] != c {
 			order = append(order, c)
@@ -360,11 +372,91 @@ func TestRedact(t *testing.T) {
 	if r.code != 0 || p == nil || p.Column != 59 || strings.Contains(r.stdout+r.stderr, key) || strings.Contains(r.stdout, "web01") {
 		t.Errorf("--dry-run: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
 	}
+	// The documented exception: a host is shown in full in dry-run, while a
+	// term is only its length; the secret stays a preview.
+	r = prosecheck(t, in, "redact", "--dry-run", "--term", "Acme", "--host", "acme.local", "--host", "10.0.0.5")
+	host := r.has("redact/host")
+	term := r.has("redact/term")
+	if r.code != 0 || host == nil || !strings.Contains(host.Message, "acme.local") || term == nil || !strings.Contains(term.Message, "4 chars") || strings.Contains(r.stdout+r.stderr, key) {
+		t.Errorf("dry-run host/term: exit %d %+v\n%s\n%s", r.code, r.problems, r.stdout, r.stderr)
+	}
+	for _, rule := range []string{"redact/generic-api-key", "redact/term", "redact/host"} {
+		if !rules.Valid(rule) {
+			t.Errorf("dry-run rule %q is outside the grammar", rule)
+		}
+	}
 	cfg := write(t, "c.yaml", "redact:\n  terms: [acme, {term: web01, label: SERVER}]\n")
 	if r = prosecheck(t, in, "redact", "--config", cfg); !strings.HasPrefix(r.stdout, "[CLIENT]'s host SERVER.[CLIENT].local") {
 		t.Errorf("config terms: %q %s", r.stdout, r.stderr)
 	}
 	if r = prosecheck(t, in, "redact", "--disable", "x"); r.code != 2 {
 		t.Errorf("--disable accepted: %d", r.code)
+	}
+}
+
+// A backend found on PATH with another version is a warning problem, not a
+// hard failure; --strict can fail it. `version` reports where it was found
+// and what it printed.
+func TestBackendPinWarning(t *testing.T) {
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "harper-cli")
+	script := `#!/bin/sh
+if [ "$1" = "--version" ]; then echo "harper-cli 9.9.9"; exit 0; fi
+printf '%s\n' '[{"file":"0.txt","lints":[]}]'
+`
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(backend.EnvDir, dir)
+	t.Setenv("PATH", "")
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	r := prosecheck(t, "Fine text.\n", "spell")
+	p := r.has("spell/backendVersion")
+	if r.code != 0 || p == nil || p.Level != sdk.Warning {
+		t.Fatalf("exit %d: %+v\n%s", r.code, r.problems, r.stderr)
+	}
+	if !strings.Contains(p.Message, "9.9.9") || !strings.Contains(p.Message, fake) || !strings.Contains(p.Message, "3.3.0") {
+		t.Errorf("warning does not name the actual path/version: %+v", p)
+	}
+	if !strings.Contains(r.stderr, "harper-cli 9.9.9 found, tested with 3.3.0") {
+		t.Errorf("stderr: %s", r.stderr)
+	}
+	if r = prosecheck(t, "Fine text.\n", "spell", "--strict"); r.code != 1 {
+		t.Errorf("--strict exit %d, want 1", r.code)
+	}
+	r = prosecheck(t, "", "version", "--json")
+	if r.code != 0 || !strings.Contains(r.stdout, `"backend_status"`) ||
+		!strings.Contains(r.stdout, `"harper-cli"`) || !strings.Contains(r.stdout, `"found":"9.9.9"`) ||
+		!strings.Contains(r.stdout, fake) {
+		t.Errorf("version: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// Whole input is read, with a documented total limit: too much is a clean
+// exit 3, never an OOM or a truncated document.
+func TestInputLimit(t *testing.T) {
+	testenv.Backend(t, "harper-cli")
+	cfg := write(t, "c.yaml", "limits:\n  max_input: 1024\n")
+	at := strings.Repeat("x", 1024)
+	if r := prosecheck(t, at, "spell", "--config", cfg); r.code == 3 || strings.Contains(r.stderr, "input limit") {
+		t.Errorf("input at the limit: exit %d: %s", r.code, r.stderr)
+	}
+	over := strings.Repeat("x", 1025)
+	r := prosecheck(t, over, "spell", "--config", cfg)
+	if r.code != 3 || !strings.Contains(r.stderr, "input limit") || strings.Contains(r.stdout, `"rule"`) {
+		t.Errorf("input over the limit: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+	f := write(t, "big.txt", strings.Repeat("y", 2048))
+	r = prosecheck(t, "", "spell", "--config", cfg, f)
+	if r.code != 3 || !strings.Contains(r.stderr, "2 KiB") || !strings.Contains(r.stderr, "input limit") {
+		t.Errorf("file over the limit: exit %d: %s", r.code, r.stderr)
+	}
+	// A finding's file is input too: the same guard applies after the
+	// record stream is read, rather than skipping it as a stale file.
+	file := write(t, "finding.md", strings.Repeat("z", 2048))
+	rec := `{"kind":"finding","id":"F-1","title":"x","severity":"low","targets":[],"path":"finding.md","lines":{"file":"` + file + `"}}`
+	r = prosecheck(t, rec+"\n", "spell", "--config", cfg)
+	if r.code != 3 || !strings.Contains(r.stderr, "input limit") || strings.Contains(r.stderr, "skipped") {
+		t.Errorf("finding file over the limit: exit %d: %s", r.code, r.stderr)
 	}
 }

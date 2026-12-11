@@ -5,7 +5,6 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/astr4liteEx/prosecheck/doc"
 	"github.com/astr4liteEx/prosecheck/problems"
+	runnerpkg "github.com/astr4liteEx/prosecheck/runner"
 )
 
 // input is everything a run reads.
@@ -41,17 +41,20 @@ func (r *runner) read(pass bool) (*input, int) {
 		sources = []string{"-"}
 	}
 	pass = pass && r.out.Records()
+	limit := runnerpkg.NewLimit(r.maxInput())
 	for _, src := range sources {
-		var b []byte
-		var err error
 		name := src
 		if src == "-" {
-			b, err = io.ReadAll(r.stdin)
 			if name = r.get("name"); name == "" {
 				name = "-"
 			}
+		}
+		var b []byte
+		var err error
+		if src == "-" {
+			b, err = limit.ReadAll(r.stdin, name)
 		} else {
-			b, err = os.ReadFile(src)
+			b, err = limit.ReadFile(src)
 		}
 		if err != nil {
 			return nil, r.out.Fail("%v", err)
@@ -63,7 +66,9 @@ func (r *runner) read(pass bool) (*input, int) {
 		switch r.format(src, name, b) {
 		case inRecords:
 			in.records = true
-			r.readRecords(in, name, b, pass)
+			if code := r.readRecords(in, name, b, pass, limit); code >= 0 {
+				return nil, code
+			}
 		case inMarkdown:
 			in.docs = append(in.docs, &doc.Doc{Path: name, File: file, Text: b, Markdown: true})
 		default:
@@ -106,7 +111,7 @@ func (r *runner) format(src, name string, b []byte) string {
 // path and rev carried onto problems), and evidence records give captions
 // and text evidence. Every record is passed through when pass is set; a
 // line that isn't a record is reported and dropped, and the run exits 1.
-func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
+func (r *runner) readRecords(in *input, name string, b []byte, pass bool, limit *runnerpkg.Limit) int {
 	for rec, err := range sdk.Records(bytes.NewReader(b)) {
 		if le, ok := errors.AsType[*sdk.LineError](err); ok {
 			// report's form: an error problem at the line (exit 1).
@@ -116,7 +121,7 @@ func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 		if err != nil {
 			r.out.Notice("%s: %v", name, err)
 			r.failed++
-			return
+			return -1
 		}
 		if pass {
 			r.stdout.Write(append(rec.Raw, '\n'))
@@ -128,14 +133,18 @@ func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 				r.badRecord(name, rec)
 				continue
 			}
-			r.addItem(in, f.ID, f.Path, f.Rev, f.Title, f.Lines)
+			if code := r.addItem(in, f.ID, f.Path, f.Rev, f.Title, f.Lines, limit); code >= 0 {
+				return code
+			}
 		case sdk.KindPage:
 			var p sdk.Page
 			if json.Unmarshal(rec.Raw, &p) != nil {
 				r.badRecord(name, rec)
 				continue
 			}
-			r.addItem(in, p.ID, p.Path, p.Rev, p.Title, p.Lines)
+			if code := r.addItem(in, p.ID, p.Path, p.Rev, p.Title, p.Lines, limit); code >= 0 {
+				return code
+			}
 		case sdk.KindEvidence:
 			var e sdk.Evidence
 			if json.Unmarshal(rec.Raw, &e) != nil {
@@ -145,6 +154,7 @@ func (r *runner) readRecords(in *input, name string, b []byte, pass bool) {
 			in.evidence = append(in.evidence, e)
 		}
 	}
+	return -1
 }
 
 func (r *runner) badRecord(name string, rec sdk.Rec) {
@@ -153,7 +163,7 @@ func (r *runner) badRecord(name string, rec sdk.Rec) {
 }
 
 // addItem adds a finding or page as the document its file holds.
-func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines) {
+func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines, limit *runnerpkg.Limit) int {
 	label := id
 	if label == "" {
 		label = path
@@ -161,18 +171,22 @@ func (r *runner) addItem(in *input, id, path, rev, title string, l *sdk.Lines) {
 	if path == "" && l != nil {
 		path = l.File
 	}
-	d, err := doc.FromItem(path, id, rev, title, l)
+	d, err := doc.FromItemRead(path, id, rev, title, l, limit.ReadFile)
 	switch {
 	case errors.Is(err, doc.ErrNoFile):
 		r.out.Notice("skipped %s: %v (report finding get --json --lines)", label, err)
 	case errors.Is(err, os.ErrNotExist):
 		r.out.Notice("skipped %s: %s is gone", label, l.File)
 	case err != nil:
+		if _, tooLarge := errors.AsType[*runnerpkg.TooLarge](err); tooLarge {
+			return r.out.Fail("%v", err)
+		}
 		r.out.Notice("skipped %s: %v", label, err)
 		r.failed++
 	default:
 		in.docs = append(in.docs, d)
 	}
+	return -1
 }
 
 func isTerminal(f *os.File) bool { return problems.IsTerminal(f) }

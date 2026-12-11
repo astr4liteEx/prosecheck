@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -52,5 +53,10 @@ func TestFromItem(t *testing.T) {
 	}
 	if _, err := FromItem("x", "F-1", "", "", &sdk.Lines{}); err != ErrNoFile {
 		t.Errorf("no file: %v", err)
+	}
+	if _, err := FromItemRead("x", "F-1", "", "", &sdk.Lines{File: file}, func(string) ([]byte, error) {
+		return nil, os.ErrPermission
+	}); !errors.Is(err, os.ErrPermission) {
+		t.Errorf("read error: %v", err)
 	}
 }

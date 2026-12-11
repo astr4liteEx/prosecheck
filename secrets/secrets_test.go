@@ -176,3 +176,24 @@ func TestIsText(t *testing.T) {
 		t.Errorf("a character cut at 8 KiB made text binary")
 	}
 }
+
+func TestOwnRules(t *testing.T) {
+	got := OwnRules()
+	if len(got) != 2 || got[0] != "inlineAllow" || got[1] != "evidenceTooLarge" {
+		t.Fatalf("OwnRules = %v", got)
+	}
+	got[0] = "changed"
+	if OwnRules()[0] != "inlineAllow" {
+		t.Error("OwnRules returned the internal slice")
+	}
+	for _, id := range []string{"inlineAllow", "evidenceTooLarge", "secrets/inlineAllow", "secrets/evidenceTooLarge"} {
+		if !IsOwnRule(id) {
+			t.Errorf("IsOwnRule(%q) = false", id)
+		}
+	}
+	for _, id := range []string{"generic-api-key", "secrets/generic-api-key", "secrets/"} {
+		if IsOwnRule(id) {
+			t.Errorf("IsOwnRule(%q) = true", id)
+		}
+	}
+}

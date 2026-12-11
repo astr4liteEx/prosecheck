@@ -17,10 +17,17 @@ var ErrNoFile = errors.New("the record names no file; read it with --lines")
 // path), with its title as a piece where the frontmatter holds it. A file
 // that's gone since report listed it is an os.ErrNotExist error.
 func FromItem(path, id, rev, title string, l *sdk.Lines) (*Doc, error) {
+	return FromItemRead(path, id, rev, title, l, os.ReadFile)
+}
+
+// FromItemRead is FromItem with read for the file's bytes, so a caller with
+// a whole-input limit can refuse an oversized file before reading it. read
+// gets the absolute path report named.
+func FromItemRead(path, id, rev, title string, l *sdk.Lines, read func(string) ([]byte, error)) (*Doc, error) {
 	if l == nil || l.File == "" {
 		return nil, ErrNoFile
 	}
-	b, err := os.ReadFile(l.File)
+	b, err := read(l.File)
 	if err != nil {
 		return nil, err
 	}

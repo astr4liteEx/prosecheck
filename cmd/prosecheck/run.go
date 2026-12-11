@@ -16,6 +16,7 @@ import (
 	"github.com/astr4liteEx/prosecheck/doc"
 	"github.com/astr4liteEx/prosecheck/lint"
 	"github.com/astr4liteEx/prosecheck/problems"
+	runnerpkg "github.com/astr4liteEx/prosecheck/runner"
 	"github.com/astr4liteEx/prosecheck/secrets"
 	"github.com/astr4liteEx/prosecheck/spell"
 	"github.com/astr4liteEx/prosecheck/style"
@@ -38,7 +39,7 @@ func runCheck(ctx context.Context, r *runner) int {
 	if code := r.validate(); code >= 0 {
 		return code
 	}
-	b, code := r.start(ctx)
+	run, code := r.start(ctx)
 	if code >= 0 {
 		return code
 	}
@@ -46,11 +47,11 @@ func runCheck(ctx context.Context, r *runner) int {
 	if code >= 0 {
 		return code
 	}
-	ps, err := r.check.check(ctx, r, b, in)
+	ps, err := r.check.check(ctx, r, run.Backend, in)
 	if err != nil {
 		return r.fail(err)
 	}
-	return r.finish(ps)
+	return r.finish(run, ps)
 }
 
 // validate checks the flags that need more than parsing; a non-negative
@@ -69,7 +70,7 @@ func runLint(ctx context.Context, r *runner) int {
 	if !r.has("diff") {
 		return runCheck(ctx, r)
 	}
-	b, code := r.start(ctx)
+	run, code := r.start(ctx)
 	if code >= 0 {
 		return code
 	}
@@ -77,7 +78,7 @@ func runLint(ctx context.Context, r *runner) int {
 	if code >= 0 {
 		return code
 	}
-	ds, err := lint.Diff(ctx, b, in.docs, lintOptions(r))
+	ds, err := lint.Diff(ctx, run.Backend, in.docs, lintOptions(r))
 	if err != nil {
 		return r.fail(err)
 	}
@@ -148,9 +149,6 @@ func checkStyle(ctx context.Context, r *runner, b *backend.Backend, in *input) (
 	return style.Check(ctx, b, in.docs, opts)
 }
 
-// secretsOwn are the secrets check's own rules, as opposed to betterleaks'.
-var secretsOwn = []string{"inlineAllow", "evidenceTooLarge"}
-
 // secretsRun is one secrets scan: the documents scanned (evidence
 // included), what betterleaks matched, and the problems found besides.
 type secretsRun struct {
@@ -173,7 +171,7 @@ func scanSecrets(ctx context.Context, r *runner, b *backend.Backend, in *input) 
 	var backendOff []string
 	for _, rule := range disable {
 		rule = short(rule)
-		if run.off(rule) && !slices.Contains(secretsOwn, rule) && !slices.Contains(backendOff, rule) {
+		if run.off(rule) && !secrets.IsOwnRule(rule) && !slices.Contains(backendOff, rule) {
 			backendOff = append(backendOff, rule)
 		}
 	}
@@ -227,7 +225,7 @@ func runSecrets(ctx context.Context, r *runner) int {
 	if !r.has("hash") {
 		return runCheck(ctx, r)
 	}
-	b, code := r.start(ctx)
+	started, code := r.start(ctx)
 	if code >= 0 {
 		return code
 	}
@@ -235,7 +233,7 @@ func runSecrets(ctx context.Context, r *runner) int {
 	if code >= 0 {
 		return code
 	}
-	run, err := scanSecrets(ctx, r, b, in)
+	run, err := scanSecrets(ctx, r, started.Backend, in)
 	if err != nil {
 		return r.fail(err)
 	}
@@ -352,6 +350,7 @@ func runAll(ctx context.Context, r *runner) int {
 	type result struct {
 		name    string
 		notices []string
+		run     *runnerpkg.Run
 		ps      []sdk.Problem
 		failed  string
 	}
@@ -367,9 +366,10 @@ func runAll(ctx context.Context, r *runner) int {
 		sub.check, sub.scoped = c, true
 		sub.notice = func(format string, args ...any) { res.notices = append(res.notices, fmt.Sprintf(format, args...)) }
 		wg.Go(func() {
-			b, err := sub.backend(ctx)
+			run, err := runnerpkg.Begin(ctx, runnerpkg.Check{Name: c.name, Backend: c.backend}, sub.notice)
 			if err == nil {
-				res.ps, err = c.check(ctx, &sub, b, in)
+				res.run = run
+				res.ps, err = c.check(ctx, &sub, run.Backend, in)
 			}
 			if err != nil {
 				res.failed = sub.why(err)
@@ -394,12 +394,14 @@ func runAll(ctx context.Context, r *runner) int {
 	var ps []sdk.Problem
 	dropped := 0
 	for _, res := range results {
-		for _, p := range res.ps {
+		if res.run == nil {
+			continue
+		}
+		for _, p := range res.run.Name(res.ps) {
 			if (res.name == "spell" || res.name == "style") && r.src.onSecret(p) {
 				dropped++
 				continue
 			}
-			p.Rule = res.name + "/" + p.Rule
 			ps = append(ps, p)
 		}
 	}

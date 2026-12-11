@@ -15,9 +15,9 @@ import (
 	"github.com/astr4liteEx/report/sdk"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/astr4liteEx/prosecheck/backend"
 	"github.com/astr4liteEx/prosecheck/doc"
 	"github.com/astr4liteEx/prosecheck/problems"
+	runnerpkg "github.com/astr4liteEx/prosecheck/runner"
 )
 
 // flagSpec is one flag a check takes: --name, with a value when value is
@@ -199,37 +199,17 @@ func (r *runner) load() int {
 	return -1
 }
 
-// backend finds the check's backend, warning when its version isn't the
-// pinned one.
-func (r *runner) backend(ctx context.Context) (*backend.Backend, error) {
-	b, err := backend.Find(r.check.backend)
-	if err != nil {
-		return nil, err
-	}
-	if w := b.CheckVersion(ctx, versionArg(r.check.backend)); w != "" {
-		r.notice("%s", w)
-	}
-	return b, nil
-}
-
 // start loads the settings and finds the backend. A non-negative code
 // means stop with it.
-func (r *runner) start(ctx context.Context) (*backend.Backend, int) {
+func (r *runner) start(ctx context.Context) (*runnerpkg.Run, int) {
 	if code := r.load(); code >= 0 {
 		return nil, code
 	}
-	b, err := r.backend(ctx)
+	run, err := runnerpkg.Begin(ctx, runnerpkg.Check{Name: r.check.name, Backend: r.check.backend}, r.notice)
 	if err != nil {
 		return nil, r.out.Fail("%v", err)
 	}
-	return b, -1
-}
-
-func versionArg(name string) string {
-	if name == "betterleaks" {
-		return "version"
-	}
-	return "--version"
+	return run, -1
 }
 
 // fail ends the run on err: a setting the check can't use names it; any
@@ -246,13 +226,14 @@ func (r *runner) why(err error) string {
 	return err.Error()
 }
 
-// finish reports the problems under the check's name (lint/MD033) and
-// returns the exit code.
-func (r *runner) finish(ps []sdk.Problem) int {
-	for i := range ps {
-		ps[i].Rule = r.check.name + "/" + ps[i].Rule
+// finish reports the problems under the check's name (lint/MD033), with
+// the runner's pin warning, and returns the exit code.
+func (r *runner) finish(run *runnerpkg.Run, ps []sdk.Problem) int {
+	code := run.Report(r.out, ps)
+	if code == problems.ExitOK && r.failed > 0 {
+		return problems.ExitProblems
 	}
-	return r.report(ps)
+	return code
 }
 
 // report reports problems whose rules are already named and returns the
@@ -271,7 +252,12 @@ func (r *runner) report(ps []sdk.Problem) int {
 // config is the settings file: one section per check, plus strict.
 type config struct {
 	Strict bool `yaml:"strict"`
-	Lint   struct {
+	Limits struct {
+		// MaxInput is the most input bytes one run reads, whole. Zero is
+		// runner.DefaultMaxInput.
+		MaxInput int64 `yaml:"max_input"`
+	} `yaml:"limits"`
+	Lint struct {
 		Disable []string                  `yaml:"disable"`
 		Enable  []string                  `yaml:"enable"`
 		Options map[string]map[string]any `yaml:"options"`
@@ -303,6 +289,14 @@ type config struct {
 type allow struct {
 	SHA256 string `yaml:"sha256"`
 	Note   string `yaml:"note"`
+}
+
+// maxInput is the run's whole-input limit: limits.max_input, else 64 MiB.
+func (r *runner) maxInput() int64 {
+	if n := r.cfg.Limits.MaxInput; n > 0 {
+		return n
+	}
+	return runnerpkg.DefaultMaxInput
 }
 
 // configDir is $XDG_CONFIG_HOME/prosecheck, else ~/.config/prosecheck.

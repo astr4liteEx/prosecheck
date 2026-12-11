@@ -59,7 +59,9 @@ go install github.com/astr4liteEx/prosecheck/cmd/prosecheck@latest
 prosecheck setup
 ```
 
-`prosecheck setup` downloads each backend for your OS and arch, checks its sha256 against the [`versions`](versions) file, and installs it in `~/.local/share/prosecheck/backends/<name>-<version>/`. prosecheck looks for a backend in `$PROSECHECK_BACKENDS`, then that folder, then `PATH`; one from `PATH` whose version differs from the pin gives a warning.
+`prosecheck setup` downloads each backend for your OS and arch, checks its sha256 against the [`versions`](versions) file, and installs it in `~/.local/share/prosecheck/backends/<name>-<version>/`. prosecheck looks for a backend in `$PROSECHECK_BACKENDS`, then that folder, then `PATH`.
+
+A backend from `$PROSECHECK_BACKENDS` or `PATH` whose version differs from the pin is warning-only by default: it still runs, a warning problem named `<check>/backendVersion` is reported with the actual path and version, and `--strict` makes that warning exit 1. The pinned copy installed by `setup` never warns. `prosecheck version --json` reports each pin and, under `backend_status`, the actual path, found version and any error, so a run can be reproduced.
 
 > [!IMPORTANT]
 > prosecheck is developed, tested and packaged for Linux.
@@ -85,7 +87,7 @@ Every check also takes:
 | `--name <path>` | The path problems give for stdin (default `-`). |
 | `--config <file>` | A settings file laid over the user's. |
 | `--disable <rule>`, `--enable <rule>` | Turn a rule off, or a shipped-off rule back on. Repeatable. |
-| `--strict` | Warnings make the exit code 1 too. |
+| `--strict` | Warnings make the exit code 1 too, including a backend-version warning. |
 
 `prosecheck all` runs every check on one read of the input, in parallel, and reports them together in the order lint, spell, style, secrets. It takes the common flags and those of spell and style, plus `--no-evidence`; `--diff`, `--hash` and style's `--all` stay with their own checks. Rule flags name the check: `--disable spell/SpellCheck`. `--only` and `--skip` take check names. A check that can't run (its backend missing, say) doesn't stop the others; the run then exits 3 after reporting theirs. A spelling or style problem on a secret the secrets check found is left out, since the secrets problem covers it and Harper would echo the secret in its message.
 
@@ -100,6 +102,12 @@ Each check, given `--describe` alone, prints one line of JSON describing itself 
 - **Text and Markdown**: the files given, else stdin. Problems name the path as given.
 - **Chaining**: each check passes report records through, so `report finding get --json --lines | prosecheck spell | prosecheck style` checks the findings twice over. A chain of plain files doesn't work: `prosecheck lint a.md | prosecheck spell` hands spell only lint's problem records, and it says there is nothing to check. Use `prosecheck all a.md`.
 - **report records**: a stream from `report finding get --json --lines` and `report page get --json --lines` (the files they name are checked, with their titles), plus `report evidence get --json` (image captions for `spell`; text evidence for `secrets`, up to 10 MiB each, images skipped). Problems carry the record's report-relative `path` and `rev`, so report and report-tui can act on them. A finding read without `--lines` names no file and is skipped with a notice. Every record passes through to stdout unchanged, before the problems; a line that isn't a record is reported and dropped, and the run exits 1.
+
+## Memory and limits
+
+prosecheck reads every file and stdin whole: there is no streaming or per-line truncation. The whole run (all files and stdin together, plus the files a finding or page record names) is limited by `limits.max_input`, 64 MiB by default; a larger input exits 3 with its size and the limit, not an out-of-memory kill and not a shortened document. Text evidence files are separately capped at 10 MiB each (`secrets.MaxEvidence`) and are not counted against `limits.max_input`; images are not read.
+
+The terminal view holds every problem until `Flush`, and `all` holds each check's result before merging them in the fixed lint, spell, style, secrets order, so peak memory is the input plus each backend's staged copy. The backend processes are the large cost; `all` runs four of them in parallel over one read of the input.
 
 ## Output
 
@@ -130,7 +138,7 @@ error[secrets/generic-api-key] possible secret (generic-api-key): q7Rz…(31 cha
 
 A secret the secrets check found is masked in every line shown. Control characters in documents and messages are shown as escapes, so a document can't drive the terminal.
 
-Rules are the backend's own names prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/report.Terms`, `secrets/generic-api-key`, plus `secrets/inlineAllow` and `secrets/evidenceTooLarge`. Columns are 1-based bytes.
+Rules are the backend's own names prefixed with the check: `lint/MD033`, `spell/SpellCheck`, `style/report.Terms`, `secrets/generic-api-key`, plus `secrets/inlineAllow` and `secrets/evidenceTooLarge`. The public grammar is `<surface>/<id>`; the two documented exceptions are `input` (a malformed input line, where no check ran) and `redact/<secret-rule|term|host>` (a `redact --dry-run` change). Settings and filters may keep using the full name or the short id, so existing filters do not change. The `secrets` package exports its own rule IDs with `secrets.OwnRules()`; hosts should take the set from there instead of copying `inlineAllow` and `evidenceTooLarge`. Columns are 1-based bytes.
 
 ## Settings
 
@@ -138,6 +146,8 @@ Rules are the backend's own names prefixed with the check: `lint/MD033`, `spell/
 
 ```yaml
 strict: false
+limits:
+  max_input: 67108864       # bytes; raise for a larger whole input
 lint:
   disable: [MD033]
   enable: [MD040]
@@ -163,6 +173,16 @@ secrets:
 
 A team style is a plain Vale style folder in `~/.config/prosecheck/styles/<Name>/`. One named `report` is ignored with a notice, since the shipped style always wins.
 
+`limits.max_input` is the whole-input guard in bytes (default 67108864, 64 MiB); raise it for a larger legitimate report, or split the input. The default is written in `runner.DefaultMaxInput`.
+
+## Privacy and temporary files
+
+Each backend call gets a throwaway folder under `$TMPDIR` (or the system temporary folder), named `prosecheck-<backend>-*` with mode `0700`. The check's staged text lives under `work/in/<n>.md` or `work/in/<n>.txt` with mode `0600`, and the backend's `HOME`, XDG folders and `TMPDIR` are inside the same folder. A check that needs a real path for its rules (lint's relative-link check) passes the original file instead of a staged copy.
+
+The folder is removed when the call returns, including after a backend error, a timeout or a backend killed by a signal, because cleanup is deferred. A `SIGKILL` of prosecheck itself, or a power loss, cannot run that cleanup and can leave the folder behind. prosecheck does not sweep old `prosecheck-*` folders at startup: a sweep could delete a live run of another process. Remove stale folders yourself when you know no run is active.
+
+`redact --dry-run` is not a sanitized artifact: it prints each host name in full (that is what makes the mapping reviewable) and a term only as its length, while a secret stays a masked preview. Treat dry-run output as sensitive and do not share it as if it were redacted text.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -174,7 +194,7 @@ A team style is a plain Vale style folder in `~/.config/prosecheck/styles/<Name>
 
 ## Use it from Go
 
-The checks are packages (`lint`, `spell`, `style`, `secrets`) taking `[]*doc.Doc` and returning report `sdk.Problem`s with short rule names; `backend` finds and runs the pinned backends. report's stock plugins (report-lint, report-spag, report-style, report-secrets) are built on them.
+The checks are packages (`lint`, `spell`, `style`, `secrets`) taking `[]*doc.Doc` and returning report `sdk.Problem`s with short rule names; `backend` finds and runs the pinned backends. `runner` is the shared execution path: it finds the backend, turns a pin mismatch into `<check>/backendVersion`, runs a check and prefixes its rules, so the command and a host plugin report the same problems. `rules` defines the public `<surface>/<id>` grammar and its `input` and `redact/...` exceptions, and `secrets.OwnRules()` exports the two secret rules prosecheck owns. report's stock plugins (report-lint, report-spag, report-style, report-secrets) are built on them.
 
 ## Development
 

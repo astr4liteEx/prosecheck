@@ -1,12 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -15,7 +17,9 @@ import (
 	"github.com/astr4liteEx/chainkit/record"
 
 	root "github.com/astr4liteEx/prosecheck"
+	"github.com/astr4liteEx/prosecheck/backend"
 	"github.com/astr4liteEx/prosecheck/problems"
+	runnerpkg "github.com/astr4liteEx/prosecheck/runner"
 )
 
 // newTool builds the command tree. Commands are made afresh for every run,
@@ -168,13 +172,48 @@ func versionCommand() *cobra.Command {
 	}
 }
 
+// backendStatus is one backend's actual state for `version`: the pin, what
+// was found, and where. A missing backend is an error string, not a failed
+// version command.
+type backendStatus struct {
+	Pinned     string `json:"pinned"`
+	Found      string `json:"found,omitempty"`
+	Path       string `json:"path,omitempty"`
+	PinnedCopy bool   `json:"pinned_copy,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
 func emitVersion(w io.Writer) error {
 	pins := root.Pins()
-	backends := map[string]string{}
+	versions := map[string]string{}
+	status := map[string]backendStatus{}
 	for name, pin := range pins.Backends {
-		backends[name] = pin.Version
+		versions[name] = pin.Version
+		st := backendStatus{Pinned: pin.Version}
+		b, err := backend.Find(name)
+		if err != nil {
+			st.Error = err.Error()
+			status[name] = st
+			continue
+		}
+		st.Path = b.Path
+		st.PinnedCopy = b.Pinned
+		found, err := b.FoundVersion(context.Background(), runnerpkg.VersionArg(name))
+		if err != nil {
+			st.Error = err.Error()
+		} else {
+			st.Found = found
+			if strings.TrimPrefix(pin.Version, "v") != found {
+				st.Error = fmt.Sprintf("found %s, tested with %s", found, pin.Version)
+			}
+		}
+		status[name] = st
 	}
-	b, err := json.Marshal(backends)
+	backends, err := json.Marshal(versions)
+	if err != nil {
+		return fmt.Errorf("version: %w", err)
+	}
+	backendStatuses, err := json.Marshal(status)
 	if err != nil {
 		return fmt.Errorf("version: %w", err)
 	}
@@ -187,7 +226,7 @@ func emitVersion(w io.Writer) error {
 			"command": 1,
 			"problem": 1,
 		},
-		Extra: map[string]jsontext.Value{"backends": b},
+		Extra: map[string]jsontext.Value{"backends": backends, "backend_status": backendStatuses},
 	})
 }
 
