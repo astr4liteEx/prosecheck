@@ -2,7 +2,7 @@
 # prosecheck: this tool's release; --describe and `prosecheck version` report it.
 # backends: each wrapped tool, with a download and sha256 per OS and arch
 # (linux or darwin, amd64 or arm64), for `prosecheck setup`.
-prosecheck: v0.1.0
+prosecheck: v0.2.0
 backends:
   # secrets (and redact). v1 until v2 is stable.
   betterleaks:
