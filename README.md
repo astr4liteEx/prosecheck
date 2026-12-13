@@ -29,7 +29,7 @@ This release is `v0.2.0`. **From a release archive:** download `prosecheck_0.2.0
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 tar xzf prosecheck_0.2.0_linux_amd64.tar.gz
-prosecheck_0.2.0_linux_amd64/install.sh --bin-dir ~/.local/bin
+sh prosecheck_0.2.0_linux_amd64/install.sh --bin-dir ~/.local/bin
 ```
 
 **From a checkout** (Go 1.27): `go.mod` has local `replace` directives for `../chainkit` and `../report/sdk`. Keep this repository beside `chainkit` and `report`, then build and install:
