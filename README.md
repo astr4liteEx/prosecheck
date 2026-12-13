@@ -41,7 +41,7 @@ install -m 0755 prosecheck "$HOME/.local/bin/prosecheck"
 
 The shared `scripts/install.sh --bin-dir <dir>` does the same build; it uses the sibling `chainkit` checkout, or the directory named by `CHAINKIT_DIR`.
 
-Part of the [suite](https://github.com/astr4liteEx/suite); once the first release is published, install it with `suite install prosecheck`.
+Part of the [suite](https://github.com/astr4liteEx/suite); install it with `suite install prosecheck`.
 
 Fetch the backends after installing:
 
