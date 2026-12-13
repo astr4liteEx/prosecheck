@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	charm.land/lipgloss/v2 v2.0.1
-	github.com/astr4liteEx/chainkit v0.1.0
+	github.com/astr4liteEx/chainkit v0.1.1
 	github.com/astr4liteEx/report/sdk v0.2.0
 	github.com/charmbracelet/colorprofile v0.4.2
 	github.com/charmbracelet/x/ansi v0.11.6
